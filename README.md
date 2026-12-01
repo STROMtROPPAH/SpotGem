@@ -1,0 +1,107 @@
+# SpotGem / LepakLah: Community Hidden Gem Discovery & Anti-Hype Platform
+**Universiti Malaya (UM) · Faculty of Computer Science & Information Technology (FCSIT)**  
+**Fundamentals of Programming (FOP) Project & Hackathon (Sem 1 2026/2027)**  
+**Track 7: Community & Social Impact · SDG 11 (Sustainable Cities) & SDG 8 (Decent Work & Economic Growth)**
+
+---
+
+## 1. Project Overview & Pitch
+**SpotGem** is a community-driven, anti-hype interactive mapping platform designed to solve a modern digital dilemma:
+Whenever students and everyday people look for hangout spots, cafes, restaurants, or study places, mainstream maps (like Google Maps) are cluttered with commercial ads, while social platforms (TikTok/Reddit) are flooded with sponsored influencer hype and fake reviews.
+
+SpotGem empowers the local community to:
+1. **Discover & Pin Genuine Hidden Gems:** Independent, low-key spots (cafes, study lofts, nature spots) with high authenticity.
+2. **AI Anti-Hype & Social Review Fact-Checker (Track 7 AI Feature):** Route all AI requests through `AIHelper.ask(prompt)`. The built-in AI analyzes hype triggers, detects marketing/sponsored language, flags potential overhyped traps, and provides a clear community verdict.
+3. **AI Spot Extractor from Social Media Links:** Automatically extracts the place name, category, and location hint from free-form posts and pins them to the map with one click.
+4. **Honest Community Reviews & Status:** Share un-sponsored ratings and real feedback to support local micro-businesses.
+5. **Automated Analytics Reports:** Generates structured summary reports directly into `reports/summary_report.txt`.
+
+---
+
+## 2. Mandatory UM FOP Rubric Compliance Checklist
+
+| Requirement | Implementation Detail | Source File |
+| :--- | :--- | :--- |
+| **Backend: Java Only** | 100% written in pure Java (classes, exceptions, File I/O, server). | `src/**/*.java` |
+| **No Java Collections** | `ArrayList`, `LinkedList`, `HashMap` are strictly **NOT** used anywhere to store objects. | `PlaceManager.java`, `ReviewManager.java` |
+| **Plain Arrays Only** | Managed via plain arrays (`Place[]`, `Review[]`) with integer counter variables and manual shifting/resizing. | `PlaceManager.java` (`places[placeCount++]`) |
+| **Inheritance & Polymorphism** | Abstract parent `Place` with overridden methods in `HiddenGemPlace`, `EateryPlace`, and `HangoutSpot`. Second hierarchy: `User` -> `CommunityMember`, `GemSpotterAdmin`. | `src/models/*.java` |
+| **Custom Exceptions** | 6 custom exceptions: `AIServiceException`, `InvalidRatingException`, `DuplicatePlaceException`, `PlaceNotFoundException`, `EmptyReviewException`, `StorageCapacityException`. | `src/exceptions/*.java` |
+| **Mandatory AI Helper** | Exactly ONE helper class (`AIHelper`) with method `String ask(String prompt)`. Uses `HttpURLConnection` and parses JSON with String methods (no JSON libraries). | `src/services/AIHelper.java` |
+| **API Key in config.txt** | Reads Gemini API key from `data/config.txt`. Real key never hardcoded in source code. | `data/config.txt` |
+| **AIServiceException Fallback** | When key or internet is missing, `AIHelper` throws `AIServiceException`; caught cleanly with offline fallback. | `AiHypeAnalyzerService.java` |
+| **AI Logging** | Every AI request and reply is saved to `data/ai_log.txt`. | `data/ai_log.txt` |
+| **File I/O (.txt)** | Reads and writes delimited records to `places.txt` and `reviews.txt`. Full state restoration on restart. | `FileStorageService.java` |
+| **Report Generation** | Generates formatted analytics summary to `reports/summary_report.txt`. | `ReportGenerator.java` |
+| **GUI Required** | Modern interactive map GUI (Leaflet.js + HTML5/CSS3) connected via lightweight JDK `HttpServer`. | `web/*`, `SpotGemServer.java` |
+
+---
+
+## 3. Team Workload Division (For 4 Members & Video Presentation)
+
+| Member | Role | Key Classes Built | What to Explain in Video |
+| :--- | :--- | :--- | :--- |
+| **Leader (Member 1)** | Server & Integration | `Main.java`, `SpotGemServer.java` | System introduction, how Java built-in `HttpServer` connects the GUI frontend to the Java backend without external frameworks. |
+| **Member 2** | Data Models & Arrays | `Place.java`, `HiddenGemPlace.java`, `EateryPlace.java`, `HangoutSpot.java`, `User.java`, `Review.java`, `PlaceManager.java` | Inheritance hierarchy, polymorphic method overrides (`getPlaceType()`, `calculateAuthenticityScore()`), and using plain arrays (`Place[] places`, `int placeCount`) instead of `ArrayList`. |
+| **Member 3** | File I/O & Custom Exceptions | `FileStorageService.java`, `ReportGenerator.java`, all custom exception classes in `src/exceptions/` | Saving/loading `.txt` files with `BufferedReader`/`PrintWriter`, demonstrating custom exceptions thrown & caught (`InvalidRatingException`, `DuplicatePlaceException`, etc.), and report generation to `reports/`. |
+| **Member 4** | AI Integration & Hype Check | `AIHelper.java`, `AiHypeAnalyzerService.java`, `SocialMediaFetcherService.java` | How `AIHelper.ask(prompt)` connects to Gemini AI using `HttpURLConnection`, String-based JSON parsing, `ai_log.txt` logging, and how `AIServiceException` triggers the offline fallback engine. |
+
+---
+
+## 4. How to Run
+
+### Method 1: Double-click Windows Script (Recommended)
+Simply double-click:
+```
+run.bat
+```
+This automatically compiles all Java files and starts the application. Your default web browser will open to:
+`http://localhost:8080`
+
+### Method 2: Run the Rubric Verification Test Suite (For Video Demo)
+Double-click:
+```
+test.bat
+```
+Or run in terminal:
+```powershell
+java -cp bin test.ExceptionAndArrayDemo
+```
+This runs automated tests demonstrating:
+1. Inheritance & Polymorphism
+2. Plain arrays (add, search, delete & shift)
+3. All custom exceptions properly thrown and caught (including `AIServiceException`)
+4. AI feature execution with offline fallback
+5. Report generation to `reports/summary_report.txt`
+
+---
+
+## 5. File Formats Specification
+
+### `data/places.txt`
+Delimited by pipe (`|`):
+```
+[CATEGORY_CODE]|[ID]|[NAME]|[ADDRESS]|[LATITUDE]|[LONGITUDE]|[RATING]|[REVIEW_COUNT]|[DESCRIPTION]|[DATE_ADDED]|[PHOTO_URL]|[SUBCLASS_FIELD_1]|[SUBCLASS_FIELD_2]|[SUBCLASS_FIELD_3]|[SUBCLASS_FIELD_4]
+```
+Example:
+```
+GEM|GEM-001|The Zhongshan Building Vinyl Attic|Jalan Rotan, Kampung Attap, KL|3.1388|101.6962|4.9|18|An artsy indie heritage compound.|2026-10-12|https://...|fariz_um|9|Vintage Retro & Cozy Arts
+EAT|EAT-001|Warung Mee Tarik Pasar Seni|34 Jalan Sultan, KL|3.1425|101.6970|4.7|45|Hand-pulled fresh noodles.|2026-09-15|https://...|Chinese Muslim|$|true|Braised Beef Lamian
+```
+
+### `data/reviews.txt`
+```
+[REVIEW_ID]|[PLACE_ID]|[AUTHOR]|[RATING]|[COMMENT]|[DATE]|[SOURCE_PLATFORM]|[SOURCE_LINK]|[IS_HYPE_FLAGGED]
+```
+Example:
+```
+REV-001|GEM-001|student_dan|5.0|Super chill place. Barely anyone knows about the upstairs vinyl corner.|2026-11-01|Community|N/A|false
+```
+
+### `data/config.txt`
+```
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE
+```
+
+### `data/ai_log.txt`
+Logs every prompt sent to AI, timestamp, and AI reply.

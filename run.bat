@@ -1,0 +1,51 @@
+@echo off
+TITLE SpotGem - Interactive Hidden Gem & Anti-Hype Map (UM FOP Track 7)
+COLOR 0A
+
+echo ======================================================================
+echo    UNIVERSITI MALAYA - FACULTY OF COMPUTER SCIENCE & IT
+echo          FUNDAMENTALS OF PROGRAMMING (FOP) PROJECT
+echo          Track 7: Community & Social Impact
+echo  SpotGem: Interactive Hidden Gem Discovery & Anti-Hype Platform
+echo ======================================================================
+echo.
+
+IF NOT EXIST "bin" (
+    mkdir bin
+)
+
+REM Detect javac command
+set JAVAC_CMD=javac
+where javac >nul 2>&1
+if %ERRORLEVEL% NEQ 0 (
+    if exist "C:\Program Files\Java\jdk-25.0.4\bin\javac.exe" (
+        set "JAVAC_CMD=C:\Program Files\Java\jdk-25.0.4\bin\javac.exe"
+    )
+)
+
+REM Detect java command
+set JAVA_CMD=java
+where java >nul 2>&1
+if %ERRORLEVEL% NEQ 0 (
+    if exist "C:\Program Files\Java\jdk-25.0.4\bin\java.exe" (
+        set "JAVA_CMD=C:\Program Files\Java\jdk-25.0.4\bin\java.exe"
+    )
+)
+
+echo [1/3] Compiling Java backend classes...
+"%JAVAC_CMD%" -d bin src\Main.java src\exceptions\*.java src\models\*.java src\services\*.java src\server\*.java src\test\*.java
+
+IF %ERRORLEVEL% NEQ 0 (
+    echo.
+    echo [ERROR] Compilation failed! Please check JDK installation.
+    pause
+    exit /b %ERRORLEVEL%
+)
+
+echo [2/3] Compilation successful!
+echo.
+echo [3/3] Launching SpotGem Application & Web Map GUI...
+echo.
+"%JAVA_CMD%" -cp bin Main
+
+pause

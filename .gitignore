@@ -1,0 +1,12 @@
+# Compiled Java class files
+bin/
+*.class
+
+# Secret API key (Keep out of GitHub per hackathon rules!)
+data/config.txt
+config.txt
+data/users.txt
+
+# Generated logs & reports
+data/ai_log.txt
+reports/*.txt

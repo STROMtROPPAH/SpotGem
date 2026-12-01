@@ -1,0 +1,9 @@
+REV-001|GEM-001|student_dan|5.0|Super chill place. Barely anyone knows about the upstairs vinyl corner. Perfect for quiet reading.|2026-11-01|Community|N/A|false
+REV-002|GEM-002|sarah_fop|4.8|Hidden above the pastry store. Order their hot puer tea and egg tart. Super quiet atmosphere.|2026-11-03|Community|N/A|false
+REV-003|EAT-001|mei_ling|4.5|Huge portion for only RM14. Beef was so tender and the broth is authentic! Long queue after 1pm though.|2026-11-04|Community|N/A|false
+REV-004|EAT-002|tiktok_curator|3.5|Aesthetic is 10/10 for photos, but waited 45 minutes for a cup of matcha. A bit overhyped for the price.|2026-11-10|TikTok|https://tiktok.com/@vibe_hunter/video/123456|true
+REV-005|EAT-003|akmal_foodie|5.0|Crispy crunchy skin with juicy chicken. Best sambal in Klang Valley. Service is super fast even when packed.|2026-11-12|Community|N/A|false
+REV-006|HAN-001|hannah_walks|5.0|So green and refreshing right in the middle of KL! Go early around 8am to avoid the heat.|2026-11-14|Community|N/A|false
+REV-007|HAN-002|faizal_cs|5.0|Aircond is cold, plugs everywhere, saved my CGPA during midterms!|2026-11-15|Community|N/A|false
+REV-008|HAN-003|vintage_hunter|4.6|Found genuine 90s band tees for RM25. Owner is friendly and knows his vintage fashion.|2026-11-18|Community|N/A|false
+REV-009|HAN-001|aoaooa|4.5|tai|2026-12-01|Community|N/A|false
