@@ -15,6 +15,10 @@ SpotGem empowers the local community to:
 3. **AI Spot Extractor from Social Media Links:** Automatically extracts the place name, category, and location hint from free-form posts and pins them to the map with one click.
 4. **Honest Community Reviews & Status:** Share un-sponsored ratings and real feedback to support local micro-businesses.
 5. **Automated Analytics Reports:** Generates structured summary reports directly into `reports/summary_report.txt`.
+6. **Community Review Insights:** Summarizes the notes saved in SpotGem and shows strengths and watch-outs. It does not claim to read outside review platforms.
+7. **Weather-aware Trip Planner:** Compares public transport, walking, and driving directions, checks a short destination forecast, and links to live Google Maps directions.
+
+The planner uses a straight-line distance as a rough reference; Google Maps supplies route geometry, transit availability, fares, and travel times. SpotGem has no verified shade-coverage dataset, so it flags weather concerns and can search for covered walkways, but cannot guarantee a shaded path. Forecasts are provided by Open-Meteo and may be unavailable without an internet connection.
 
 ---
 
@@ -53,6 +57,8 @@ SpotGem empowers the local community to:
 ### Method 1: Double-click Windows Script (Recommended)
 For live ILMU AI, add your API key to `data/config.txt` as `ILMU_API_KEY=...`. Create the key in the ILMU Console and keep it private. Without a configured key, the application uses its offline fallback. The selected model is `ilmu-mini-v3.3`; ILMU documents it as a pay-as-you-go model, so requests may use account credits.
 
+The social link scanner can read public metadata when a platform allows it. Private posts, blocked pages, and inaccessible comments are not fetched; users can paste text they have permission to share into the verifier. It does not aggregate live reviews from Google Maps, Facebook, TikTok, or YouTube.
+
 Simply double-click:
 ```
 run.bat
@@ -69,7 +75,7 @@ Or run in terminal:
 ```powershell
 java -cp bin test.ExceptionAndArrayDemo
 ```
-This runs automated tests demonstrating:
+This compiles the project and runs automated tests demonstrating:
 1. Inheritance & Polymorphism
 2. Plain arrays (add, search, delete & shift)
 3. All custom exceptions properly thrown and caught (including `AIServiceException`)
@@ -107,3 +113,4 @@ ILMU_API_KEY=YOUR_ILMU_API_KEY_HERE
 
 ### `data/ai_log.txt`
 Logs every prompt sent to AI, timestamp, and AI reply.
+

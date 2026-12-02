@@ -16,21 +16,15 @@ IF NOT EXIST "bin" (
 
 REM Detect javac command
 set JAVAC_CMD=javac
-where javac >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
-    if exist "C:\Program Files\Java\jdk-25.0.4\bin\javac.exe" (
-        set "JAVAC_CMD=C:\Program Files\Java\jdk-25.0.4\bin\javac.exe"
-    )
-)
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javac.exe" set "JAVAC_CMD=%JAVA_HOME%\bin\javac.exe"
+if exist "C:\Program Files\Java\jdk-27\bin\javac.exe" set "JAVAC_CMD=C:\Program Files\Java\jdk-27\bin\javac.exe"
+if not exist "%JAVAC_CMD%" if exist "C:\Program Files\Java\jdk-25.0.4\bin\javac.exe" set "JAVAC_CMD=C:\Program Files\Java\jdk-25.0.4\bin\javac.exe"
 
 REM Detect java command
 set JAVA_CMD=java
-where java >nul 2>&1
-if %ERRORLEVEL% NEQ 0 (
-    if exist "C:\Program Files\Java\jdk-25.0.4\bin\java.exe" (
-        set "JAVA_CMD=C:\Program Files\Java\jdk-25.0.4\bin\java.exe"
-    )
-)
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\java.exe" set "JAVA_CMD=%JAVA_HOME%\bin\java.exe"
+if exist "C:\Program Files\Java\jdk-27\bin\java.exe" set "JAVA_CMD=C:\Program Files\Java\jdk-27\bin\java.exe"
+if not exist "%JAVA_CMD%" if exist "C:\Program Files\Java\jdk-25.0.4\bin\java.exe" set "JAVA_CMD=C:\Program Files\Java\jdk-25.0.4\bin\java.exe"
 
 echo [1/3] Compiling Java backend classes...
 "%JAVAC_CMD%" -d bin src\Main.java src\exceptions\*.java src\models\*.java src\services\*.java src\server\*.java src\test\*.java
@@ -49,3 +43,4 @@ echo.
 "%JAVA_CMD%" -cp bin Main
 
 pause
+

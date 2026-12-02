@@ -11,6 +11,7 @@ import services.PlaceManager;
 import services.ReportGenerator;
 import services.ReviewManager;
 import services.UserManager;
+import services.WeatherService;
 
 import java.io.*;
 import java.net.InetSocketAddress;
@@ -30,12 +31,14 @@ public class SpotGemServer {
     private final FileStorageService storageService;
     private final AiHypeAnalyzerService aiService;
     private final ReportGenerator reportGenerator;
+    private final WeatherService weatherService;
     private final String webDir;
     private HttpServer server;
 
     public SpotGemServer(int port, PlaceManager placeManager, ReviewManager reviewManager,
                          UserManager userManager, FileStorageService storageService,
-                         AiHypeAnalyzerService aiService, ReportGenerator reportGenerator, String webDir) {
+                         AiHypeAnalyzerService aiService, ReportGenerator reportGenerator,
+                         WeatherService weatherService, String webDir) {
         this.port = port;
         this.placeManager = placeManager;
         this.reviewManager = reviewManager;
@@ -43,6 +46,7 @@ public class SpotGemServer {
         this.storageService = storageService;
         this.aiService = aiService;
         this.reportGenerator = reportGenerator;
+        this.weatherService = weatherService;
         this.webDir = webDir;
     }
 
@@ -57,9 +61,11 @@ public class SpotGemServer {
         server.createContext("/api/reviews", new ReviewsApiHandler());
         server.createContext("/api/users", new UsersApiHandler());
         server.createContext("/api/ai/analyze", new AiAnalyzeApiHandler());
+        server.createContext("/api/ai/review-insights", new AiReviewInsightsApiHandler());
         server.createContext("/api/ai/extract", new AiExtractApiHandler());
         server.createContext("/api/social/scan-link", new SocialScanApiHandler());
         server.createContext("/api/stats", new StatsApiHandler());
+        server.createContext("/api/weather", new WeatherApiHandler());
         server.createContext("/api/report", new ReportApiHandler());
         server.createContext("/api/demo-exception", new DemoExceptionApiHandler());
 
@@ -492,6 +498,47 @@ public class SpotGemServer {
         }
     }
 
+    private class AiReviewInsightsApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String body = readBody(exchange);
+            String placeId = extractJsonString(body, "placeId");
+            try {
+                Place place = placeManager.getPlaceById(placeId);
+                Review[] reviews = reviewManager.getReviewsForPlace(placeId);
+                sendJsonResponse(exchange, 200, aiService.summarizeCommunityReviews(place, reviews));
+            } catch (PlaceNotFoundException e) {
+                sendJsonResponse(exchange, 404, "{\"error\":\"PlaceNotFoundException\",\"message\":\""
+                        + e.getMessage().replace("\"", "\\\"") + "\"}");
+            }
+        }
+    }
+
+    private class WeatherApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String query = exchange.getRequestURI().getQuery();
+            String latValue = extractParam(query, "lat");
+            String lonValue = extractParam(query, "lon");
+            try {
+                if (latValue == null || lonValue == null) throw new NumberFormatException();
+                double latitude = Double.parseDouble(latValue);
+                double longitude = Double.parseDouble(lonValue);
+                sendJsonResponse(exchange, 200, weatherService.getTripWeatherJson(latitude, longitude));
+            } catch (NumberFormatException e) {
+                sendJsonResponse(exchange, 400, "{\"available\":false,\"message\":\"Provide valid lat and lon coordinates.\"}");
+            }
+        }
+    }
+
     private class AiExtractApiHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
@@ -634,3 +681,4 @@ public class SpotGemServer {
         }
     }
 }
+

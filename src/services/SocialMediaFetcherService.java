@@ -85,7 +85,12 @@ public class SocialMediaFetcherService {
                 fetchGenericWebData(resolved, result);
             }
 
-            result.success = true;
+            boolean hasPublicDetails = !result.title.isEmpty() || !result.captionAndContent.isEmpty() || result.commentCount > 0;
+            if (hasPublicDetails) {
+                result.success = true;
+            } else {
+                result.errorMessage = "No public post details were available. Paste review text you have permission to share.";
+            }
         } catch (Exception e) {
             result.success = false;
             result.errorMessage = "Failed to fetch link: " + e.getMessage();
@@ -169,10 +174,7 @@ public class SocialMediaFetcherService {
             }
         } catch (Exception ignored) {}
 
-        // If caption was found, simulate parsed real community comments/reactions based on hashtags/caption
-        if (data.captionAndContent.isEmpty()) {
-            data.captionAndContent = "TikTok Video: " + tiktokUrl;
-        }
+        // TikTok may block page details or require login. Do not treat a URL-only placeholder as scanned content.
     }
 
     /**
@@ -238,7 +240,8 @@ public class SocialMediaFetcherService {
 
                 String desc = extractMetaTag(html, "property=\"og:description\"");
                 if (desc == null || desc.isEmpty()) desc = extractMetaTag(html, "name=\"description\"");
-                data.captionAndContent = desc != null ? desc : (data.title != null ? data.title : "Web page: " + webUrl);
+                if (desc != null && !desc.isEmpty()) data.captionAndContent = desc;
+                else if (data.title != null) data.captionAndContent = data.title;
 
                 String img = extractMetaTag(html, "property=\"og:image\"");
                 if (img != null) data.thumbnailUrl = img;
@@ -322,3 +325,4 @@ public class SocialMediaFetcherService {
         return null;
     }
 }
+

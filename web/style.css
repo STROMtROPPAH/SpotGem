@@ -1088,3 +1088,90 @@ input:focus, textarea:focus, select:focus {
 .diorama-reset-btn:hover {
   background: #f3f4f6;
 }
+
+/* Weather-aware trip planner and community review insights */
+.trip-shade-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.trip-shade-option input {
+  margin-top: 2px;
+}
+
+#btnBuildTripPlan {
+  width: 100%;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.trip-result-card,
+.review-insights-card {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.trip-result-card h3,
+.review-insights-card h4 {
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.trip-result-card p,
+.review-insights-card p {
+  margin-top: 6px;
+}
+
+.trip-route-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.trip-route-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.trip-route-links a:hover {
+  background: var(--bg-subtle);
+}
+
+.trip-attribution {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.trip-attribution a {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 680px) {
+  #btnOpenTripPlanner span { display: inline; }
+  .trip-route-links a { flex: 1 1 100%; justify-content: center; }
+}
+
