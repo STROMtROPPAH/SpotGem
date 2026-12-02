@@ -735,8 +735,99 @@ async function runAiSpotExtraction() {
 }
 
 // -------------------------------------------------------------
-// 7. Custom Exception Tester (For Demo & Video Presentation)
+// 6b. Provider-grounded link import (official APIs only)
 // -------------------------------------------------------------
+async function importVerifiedPin() {
+  const urlInput = document.getElementById('aiSourceUrl');
+  const badge = document.getElementById('scannedLinkBadge');
+  const url = urlInput.value.trim();
+  if (!url) {
+    alert('Paste a public link first (Reddit post, TikTok, Google Maps place, or article).');
+    return;
+  }
+
+  badge.style.display = 'block';
+  badge.innerHTML = '<span style="font-size:12px; color:var(--text-secondary);">Importing public details via official endpoints...</span>';
+
+  try {
+    const res = await fetch('/api/import/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: url })
+    });
+    const data = await res.json();
+
+    let limitsHtml = '';
+    if (data.limitations && data.limitations.length > 0) {
+      limitsHtml = '<ul style="margin:4px 0 0 16px; padding:0; font-size:11px; color:var(--text-muted);">' +
+        data.limitations.map(l => `<li>${l}</li>`).join('') + '</ul>';
+    }
+
+    if (data.pinCreated) {
+      badge.innerHTML = `
+        <div style="font-size:12px; color:#15803d; font-weight:600;">Verified pin created: ${data.pinId}</div>
+        <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
+          Provider: ${data.provider || data.platform} &bull; Coordinates: ${data.coordinateSource}
+          (${data.latitude}, ${data.longitude}) &bull; Original URL and attribution saved as a community note.
+        </div>${limitsHtml}`;
+      await loadPlaces();
+      return;
+    }
+
+    if (data.success) {
+      badge.innerHTML = `
+        <div style="font-size:12px; color:#b45309; font-weight:600;">Imported public metadata, but no reliable coordinates were published &mdash; no pin created.</div>
+        <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Provider: ${data.provider || data.platform}</div>
+        ${data.title ? `<div style="font-size:11px; margin-top:2px;">Title: ${data.title}</div>` : ''}
+        ${data.attribution ? `<div style="font-size:11px; margin-top:2px;">${data.attribution}</div>` : ''}
+        ${limitsHtml}`;
+    } else {
+      badge.innerHTML = `
+        <div style="font-size:12px; color:var(--semantic-red);">${data.errorMessage || 'Nothing public could be imported.'}</div>
+        ${data.provider ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Provider: ${data.provider}</div>` : ''}
+        ${limitsHtml}`;
+    }
+  } catch (err) {
+    badge.innerHTML = `<span style="color:var(--semantic-red); font-size:12px;">Import error: ${err.message}</span>`;
+  }
+}
+
+// -------------------------------------------------------------
+// 6c. Grounded AI chat
+// -------------------------------------------------------------
+async function sendChatQuestion() {
+  const input = document.getElementById('chatQuestion');
+  const answerBox = document.getElementById('chatAnswer');
+  const question = input.value.trim();
+  if (!question) {
+    alert('Type a question first.');
+    return;
+  }
+
+  answerBox.style.display = 'block';
+  answerBox.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><div class="spinner" style="width:14px; height:14px;"></div><span style="font-size:12px; color:var(--text-secondary);">Thinking (grounded in saved catalog and notes)...</span></div>';
+
+  const importedContext = document.getElementById('aiRawText') ? document.getElementById('aiRawText').value.trim() : '';
+
+  try {
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: question, importedContext: importedContext })
+    });
+    const data = await res.json();
+    if (data.success) {
+      answerBox.innerHTML = `
+        <div style="font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--text-muted); margin-bottom:4px;">Engine: ${data.engine}</div>
+        <div style="font-size:12px; white-space:pre-wrap;">${data.answer}</div>
+        ${data.errorMessage ? `<div style="font-size:10px; color:var(--semantic-red); margin-top:6px;">Live AI note: ${data.errorMessage}. Offline guide used instead.</div>` : ''}`;
+    } else {
+      answerBox.innerHTML = `<span style="font-size:12px; color:var(--semantic-red);">${data.errorMessage || 'Chat failed.'}</span>`;
+    }
+  } catch (err) {
+    answerBox.innerHTML = `<span style="font-size:12px; color:var(--semantic-red);">Connection error: ${err.message}</span>`;
+  }
+}
 async function runExceptionTest(type) {
   const term = document.getElementById('terminalOutput');
   term.textContent = `>>> Sending invalid trigger for: ${type} to Java Backend...\n`;
@@ -1053,6 +1144,10 @@ function bindEvents() {
   // AI Buttons
   document.getElementById('btnRunAiAnalysis').addEventListener('click', runAiHypeAnalysis);
   document.getElementById('btnRunAiExtract').addEventListener('click', runAiSpotExtraction);
+  const btnImportPin = document.getElementById('btnImportPin');
+  if (btnImportPin) btnImportPin.addEventListener('click', importVerifiedPin);
+  const btnSendChat = document.getElementById('btnSendChat');
+  if (btnSendChat) btnSendChat.addEventListener('click', sendChatQuestion);
   
   // Link Scan Button & Auto-paste detection
   const btnScanLink = document.getElementById('btnScanLink');

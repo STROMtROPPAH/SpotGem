@@ -30,7 +30,7 @@ import java.net.URI;
  * 6. Single AI Helper class (AIHelper.ask(prompt)) with live ILMU API & offline fallback
  */
 public class Main {
-    private static final int PORT = 8080;
+    private static final int PORT = Integer.getInteger("spotgem.port", 8080);
 
     public static void main(String[] args) {
         System.out.println("==================================================================");
