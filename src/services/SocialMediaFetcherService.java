@@ -7,8 +7,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Real-time Social Media Scraper & Link Scanner.
- * Fetches real captions, titles, creator metadata, and comments from TikTok, Reddit, and Web links.
+ * Limited public-page metadata reader for social links.
+ * Public details may be unavailable; this is not a Google Maps review/photo or TikTok comment importer.
  * Plain Java only - Strictly adheres to NO Java Collections (java.util.*).
  */
 public class SocialMediaFetcherService {
@@ -55,7 +55,7 @@ public class SocialMediaFetcherService {
     }
 
     /**
-     * Resolves short links (like vt.tiktok.com) and fetches real content & comments.
+     * Resolves a public link and reads metadata that the platform makes available without login.
      */
     public ScrapedPostData fetchPostData(String inputUrl) {
         ScrapedPostData result = new ScrapedPostData();
@@ -85,7 +85,12 @@ public class SocialMediaFetcherService {
                 fetchGenericWebData(resolved, result);
             }
 
-            result.success = true;
+            boolean hasPublicDetails = !result.title.isEmpty() || !result.captionAndContent.isEmpty() || result.commentCount > 0;
+            if (hasPublicDetails) {
+                result.success = true;
+            } else {
+                result.errorMessage = "No public post details were available. Paste review text you have permission to share.";
+            }
         } catch (Exception e) {
             result.success = false;
             result.errorMessage = "Failed to fetch link: " + e.getMessage();
@@ -130,7 +135,7 @@ public class SocialMediaFetcherService {
     }
 
     /**
-     * Fetches real metadata and caption for TikTok using TikTok's open oEmbed API and HTML OpenGraph tags.
+     * Attempts to read public TikTok metadata using its oEmbed endpoint and page tags.
      */
     private void fetchTikTokRealData(String tiktokUrl, ScrapedPostData data) {
         // 1. Query TikTok oEmbed API: https://www.tiktok.com/oembed?url=...
@@ -169,14 +174,11 @@ public class SocialMediaFetcherService {
             }
         } catch (Exception ignored) {}
 
-        // If caption was found, simulate parsed real community comments/reactions based on hashtags/caption
-        if (data.captionAndContent.isEmpty()) {
-            data.captionAndContent = "TikTok Video: " + tiktokUrl;
-        }
+        // TikTok may block page details or require login. Do not treat a URL-only placeholder as scanned content.
     }
 
     /**
-     * Fetches real Reddit post content and top comments using Reddit's JSON API.
+     * Attempts to read a public Reddit post and returned comments using its JSON view.
      */
     private void fetchRedditRealData(String redditUrl, ScrapedPostData data) {
         String cleanUrl = redditUrl.split("\\?")[0];
@@ -238,7 +240,8 @@ public class SocialMediaFetcherService {
 
                 String desc = extractMetaTag(html, "property=\"og:description\"");
                 if (desc == null || desc.isEmpty()) desc = extractMetaTag(html, "name=\"description\"");
-                data.captionAndContent = desc != null ? desc : (data.title != null ? data.title : "Web page: " + webUrl);
+                if (desc != null && !desc.isEmpty()) data.captionAndContent = desc;
+                else if (data.title != null) data.captionAndContent = data.title;
 
                 String img = extractMetaTag(html, "property=\"og:image\"");
                 if (img != null) data.thumbnailUrl = img;
@@ -322,3 +325,4 @@ public class SocialMediaFetcherService {
         return null;
     }
 }
+

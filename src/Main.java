@@ -7,6 +7,7 @@ import services.PlaceManager;
 import services.ReportGenerator;
 import services.ReviewManager;
 import services.UserManager;
+import services.WeatherService;
 
 import java.awt.Desktop;
 import java.io.File;    
@@ -55,6 +56,7 @@ public class Main {
         FileStorageService storageService = new FileStorageService(dataDir);
         AiHypeAnalyzerService aiService = new AiHypeAnalyzerService(dataDir);
         ReportGenerator reportGenerator = new ReportGenerator(placeManager, reviewManager);
+        WeatherService weatherService = new WeatherService();
 
         // 3. Load Persistent Data from .txt files into Plain Arrays
         try {
@@ -92,7 +94,7 @@ public class Main {
         }
 
         // 6. Start Embedded HTTP Server connecting Frontend GUI to Java Backend
-        SpotGemServer server = new SpotGemServer(PORT, placeManager, reviewManager, userManager, storageService, aiService, reportGenerator, webDir);
+        SpotGemServer server = new SpotGemServer(PORT, placeManager, reviewManager, userManager, storageService, aiService, reportGenerator, weatherService, webDir);
         try {
             server.start();
             String appUrl = "http://localhost:" + PORT;
@@ -114,3 +116,4 @@ public class Main {
         }
     }
 }
+

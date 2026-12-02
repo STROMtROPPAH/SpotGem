@@ -58,10 +58,14 @@
 
     <!-- Header Actions (Line icons, standard heights, no emoji) -->
     <div class="header-actions">
+      <button class="btn btn-secondary" id="btnOpenTripPlanner">
+        <span>Plan a trip</span>
+      </button>
       <button class="btn btn-secondary" id="btnOpenAiModal">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/></svg>
         <span>Verify link</span>
       </button>
+      <button class="btn btn-secondary" id="btnOpenMapGuide">Ask map guide</button>
       <button class="btn btn-primary" id="btnOpenAddModal">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         <span>Add place</span>
@@ -169,6 +173,86 @@
     </div>
   </div>
 
+  <!-- MODAL: Weather-aware trip planner -->
+  <div class="modal-overlay" id="tripPlannerModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeTripPlannerModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Plan a weather-aware trip</h2>
+          <p>Compare a few route choices, check the local forecast, then open live directions in Google Maps.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="tripOriginLabel">Starting point</label>
+          <div class="input-with-button">
+            <input type="text" id="tripOriginLabel" value="Universiti Malaya" placeholder="Place or starting point">
+            <button type="button" class="btn btn-secondary" id="btnUseCurrentLocation">Use my location</button>
+          </div>
+          <span class="field-hint">Default coordinates are the UM campus. You can also enter coordinates below.</span>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tripOriginLat">Start latitude</label>
+            <input type="number" step="0.00001" id="tripOriginLat" value="3.11890">
+          </div>
+          <div class="form-group">
+            <label for="tripOriginLng">Start longitude</label>
+            <input type="number" step="0.00001" id="tripOriginLng" value="101.66380">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tripDestination">Destination</label>
+            <select id="tripDestination"></select>
+          </div>
+          <div class="form-group">
+            <label for="tripPreference">Travel preference</label>
+            <select id="tripPreference">
+              <option value="transit">Public transport, with short walks</option>
+              <option value="walking">Walk</option>
+              <option value="fastest">Fastest road route (driving)</option>
+              <option value="avoid-walking">Minimize walking (driving directions)</option>
+            </select>
+          </div>
+        </div>
+        <label class="trip-shade-option">
+          <input type="checkbox" id="tripPreferShade">
+          <span>Prefer shaded or covered walking segments</span>
+        </label>
+        <p class="field-hint">Shade coverage is not mapped by SpotGem yet. The planner will flag weather concerns, but cannot verify which streets are shaded.</p>
+        <button type="button" class="btn btn-primary" id="btnBuildTripPlan">Check weather and route choices</button>
+        <div class="trip-result-card" id="tripPlannerResult" aria-live="polite">
+          Choose a destination to see the forecast and route options.
+        </div>
+        <p class="trip-attribution">Forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Route lines, current transit service, fares, and travel times are provided by Google Maps.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AI map guide grounded in SpotGem's saved catalog -->
+  <div class="modal-overlay" id="mapGuideModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeMapGuideModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Ask the SpotGem map guide</h2>
+          <p>Get suggestions using places and community notes saved in this project.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="mapGuideQuestion">What are you looking for?</label>
+          <textarea id="mapGuideQuestion" rows="3" placeholder="Try: Find an affordable place to study with Wi-Fi."></textarea>
+          <span class="field-hint">It does not search Google, TikTok, Reddit, or other live platforms. Use Plan a trip for route and weather links.</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnAskMapGuide">Get suggestions</button>
+        <div class="review-insights-card" id="mapGuideAnswer" style="display:none;" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 2: Social Media Link Scanner & AI Verification (Track 7) -->
   <div class="modal-overlay" id="aiModal">
     <div class="modal modal-md">
@@ -176,19 +260,19 @@
       <div class="modal-header">
         <div>
           <h2>Social content verification</h2>
-          <p>Scan live TikTok or Reddit recommendations to evaluate promotional hype versus genuine local quality.</p>
+          <p>Check basic public details when a platform exposes them, or paste an excerpt for an authenticity check.</p>
         </div>
       </div>
       <div class="modal-body">
         <div class="form-group">
           <label for="aiSourceUrl">Social link</label>
           <div class="input-with-button">
-            <input type="text" id="aiSourceUrl" placeholder="https://www.tiktok.com/@... or https://vt.tiktok.com/..." value="">
+            <input type="text" id="aiSourceUrl" placeholder="Paste a public TikTok, Reddit, YouTube, or article URL" value="">
             <button type="button" class="btn btn-secondary" id="btnScanLink">
               Scan link
             </button>
           </div>
-          <span class="field-hint">Supports direct video links, short URLs, and Reddit discussion threads.</span>
+          <span class="field-hint">This does not import Google Maps reviews/photos or TikTok comments. Reddit comments may appear if returned publicly. Private or blocked content cannot be read; you can paste text you have permission to share below.</span>
         </div>
 
         <!-- Scanned Content Preview -->
@@ -197,8 +281,8 @@
         </div>
 
         <div class="form-group">
-          <label for="aiRawText">Extracted post content & feedback</label>
-          <textarea id="aiRawText" rows="4" placeholder="Scanned caption, video details, and community comments will appear here..."></textarea>
+          <label for="aiRawText">Public post details or review excerpts</label>
+          <textarea id="aiRawText" rows="4" placeholder="Scanned public details or review text will appear here..."></textarea>
         </div>
 
         <div class="btn-group">
@@ -334,3 +418,4 @@
   <script src="app.js"></script>
 </body>
 </html>
+

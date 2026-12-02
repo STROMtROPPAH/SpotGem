@@ -11,6 +11,7 @@ let currentCategory = 'ALL';
 let currentSearch = '';
 let currentMinRating = 0;
 let selectedPlace = null;
+let plannerPlaces = [];
 
 // 3D Diorama State
 let is3DMode = true;
@@ -271,6 +272,10 @@ async function openPlaceDetails(placeId) {
       const hypeBadge = r.isHypeFlagged 
         ? `<div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; font-size: 11px; padding: 4px 8px; border-radius: 4px; margin-top: 6px; font-weight: 500;">Notice: Content flagged for viral promotional markers.</div>`
         : '';
+      const sharedUrl = toSafeHttpUrl(r.sourceUrl);
+      const sharedLink = sharedUrl
+        ? `<a href="${escapeHtml(sharedUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; display:inline-block; margin-top:5px;">Open community-shared post or media</a>`
+        : '';
 
       reviewsHtml += `
         <div style="border-bottom: 1px solid var(--border-hairline); padding: 10px 0;">
@@ -279,6 +284,7 @@ async function openPlaceDetails(placeId) {
             <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: var(--text-secondary);">Rating ${r.rating.toFixed(1)}</span>
           </div>
           <p style="font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">${r.comment}</p>
+          ${sharedLink}
           ${hypeBadge}
           <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); margin-top: 4px; display: block;">${r.date}</span>
         </div>
@@ -310,6 +316,12 @@ async function openPlaceDetails(placeId) {
       </div>
     </div>
 
+    <div style="margin-top: 12px;">
+      <button type="button" class="btn btn-secondary" id="btnReviewInsights">Summarize community notes</button>
+      <p class="field-hint">Uses only notes stored in SpotGem; when ILMU is configured, those notes are sent to its AI service. Otherwise the summary runs offline. It does not fetch external platform reviews.</p>
+      <div class="review-insights-card" id="reviewInsightsResult" style="display:none;" aria-live="polite"></div>
+    </div>
+
     <!-- Add Review Form -->
     <div style="margin-top: 16px; background: var(--bg-subtle); padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-hairline);">
       <h4 style="font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">Submit community note</h4>
@@ -328,10 +340,111 @@ async function openPlaceDetails(placeId) {
           <label>Observed quality and authenticity</label>
           <textarea id="revComment" rows="2" placeholder="Note down pricing, wait times, food quality, or working atmosphere..." required></textarea>
         </div>
+        <div class="form-group">
+          <label for="revSourceLink">Public post, photo, or video link (optional)</label>
+          <input type="url" id="revSourceLink" placeholder="https://...">
+          <span class="field-hint">The link is saved with your note. SpotGem does not download the post or media.</span>
+        </div>
         <button type="submit" class="btn btn-primary" style="font-size: 12px; height: 32px;">Save review</button>
       </form>
     </div>
   `;
+
+  document.getElementById('btnReviewInsights').addEventListener('click', () => runReviewInsights(place.id));
+}
+
+async function runReviewInsights(placeId) {
+  const button = document.getElementById('btnReviewInsights');
+  const panel = document.getElementById('reviewInsightsResult');
+  if (!button || !panel) return;
+  button.disabled = true;
+  panel.style.display = 'block';
+  panel.textContent = 'Summarizing the stored community notes…';
+
+  try {
+    const res = await fetch('/api/ai/review-insights', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ placeId: placeId })
+    });
+    const result = await res.json();
+    if (!res.ok || !result.success) throw new Error(result.message || result.error || 'Could not summarize notes.');
+
+    panel.textContent = '';
+    const heading = document.createElement('h4');
+    heading.textContent = `Community picture · ${result.evidenceCount} note${result.evidenceCount === 1 ? '' : 's'} · ${result.averageRating.toFixed(1)}/5`;
+    panel.appendChild(heading);
+    const engine = document.createElement('p');
+    engine.textContent = `Source: ${result.engine}`;
+    panel.appendChild(engine);
+    appendInsightLine(panel, 'Summary', result.summary);
+    appendInsightLine(panel, 'What people like', result.strengths);
+    appendInsightLine(panel, 'Watch for', result.concerns);
+    appendInsightLine(panel, 'Who it may suit', result.recommendation);
+  } catch (err) {
+    panel.textContent = `Could not load review insights: ${err.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function appendInsightLine(panel, label, value) {
+  const paragraph = document.createElement('p');
+  const strong = document.createElement('strong');
+  strong.textContent = `${label}: `;
+  paragraph.appendChild(strong);
+  paragraph.appendChild(document.createTextNode(value || 'No detail available.'));
+  panel.appendChild(paragraph);
+}
+
+function toSafeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[character]));
+}
+
+async function askMapGuide() {
+  const question = document.getElementById('mapGuideQuestion').value.trim();
+  const button = document.getElementById('btnAskMapGuide');
+  const panel = document.getElementById('mapGuideAnswer');
+  if (!question) {
+    panel.style.display = 'block';
+    panel.textContent = 'Enter a question about places in the map first.';
+    return;
+  }
+  button.disabled = true;
+  panel.style.display = 'block';
+  panel.textContent = 'Checking the SpotGem catalog and community notes…';
+  try {
+    const response = await fetch('/api/ai/map-guide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: question })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Could not answer that question.');
+    panel.textContent = '';
+    const source = document.createElement('p');
+    source.textContent = `Guide: ${result.engine}`;
+    const answer = document.createElement('p');
+    answer.style.whiteSpace = 'pre-wrap';
+    answer.textContent = result.answer;
+    panel.appendChild(source);
+    panel.appendChild(answer);
+  } catch (error) {
+    panel.textContent = `Could not load map suggestions: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function submitReview(e, placeId) {
@@ -339,6 +452,7 @@ async function submitReview(e, placeId) {
   const author = document.getElementById('revAuthor').value;
   const rating = parseFloat(document.getElementById('revRating').value);
   const comment = document.getElementById('revComment').value;
+  const sourceLink = document.getElementById('revSourceLink').value.trim();
 
   try {
     const res = await fetch('/api/reviews', {
@@ -349,7 +463,8 @@ async function submitReview(e, placeId) {
         reviewerName: author,
         rating: rating,
         comment: comment,
-        sourcePlatform: 'Community'
+        sourcePlatform: 'Community',
+        sourceLink: sourceLink
       })
     });
 
@@ -461,7 +576,7 @@ async function scanSocialLink(url) {
   const textArea = document.getElementById('aiRawText');
 
   badge.style.display = 'block';
-  badge.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><div class="spinner" style="width:14px; height:14px;"></div><span style="font-size:12px; color:var(--text-secondary);">Connecting to link and reading post records...</span></div>';
+  badge.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><div class="spinner" style="width:14px; height:14px;"></div><span style="font-size:12px; color:var(--text-secondary);">Checking for publicly available page details...</span></div>';
 
   try {
     const res = await fetch('/api/social/scan-link', {
@@ -495,7 +610,7 @@ async function scanSocialLink(url) {
       badge.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: baseline;">
           <div>
-            <strong style="color: #15803d; font-size: 12px; font-weight: 600;">Scanned ${data.platform} record</strong>
+            <strong style="color: #15803d; font-size: 12px; font-weight: 600;">Read public ${data.platform} details</strong>
             ${data.author ? `<span style="font-size:11px; color:var(--text-muted);">&bull; @${data.author}</span>` : ''}
             <p style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${data.title || data.captionAndContent || data.resolvedUrl}</p>
           </div>
@@ -637,7 +752,169 @@ async function runExceptionTest(type) {
 }
 
 // -------------------------------------------------------------
-// 8. Event Bindings
+// 8. Weather-aware route planner
+// -------------------------------------------------------------
+async function loadPlannerDestinations(preferredPlaceId) {
+  const select = document.getElementById('tripDestination');
+  if (!select) return;
+  const previous = preferredPlaceId || select.value;
+  select.innerHTML = '<option value="">Loading places…</option>';
+
+  try {
+    const res = await fetch('/api/places?category=ALL&search=&minRating=0');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    plannerPlaces = await res.json();
+    select.innerHTML = '';
+    if (plannerPlaces.length === 0) {
+      select.add(new Option('No places in the catalog yet', ''));
+      return;
+    }
+    plannerPlaces.forEach(place => {
+      const option = new Option(`${place.name} — ${place.address}`, place.id);
+      select.add(option);
+    });
+    if (previous && plannerPlaces.some(place => place.id === previous)) select.value = previous;
+  } catch (err) {
+    select.innerHTML = '<option value="">Could not load places</option>';
+    document.getElementById('tripPlannerResult').textContent = `Could not load destinations: ${err.message}`;
+  }
+}
+
+function useCurrentLocationForTrip() {
+  const button = document.getElementById('btnUseCurrentLocation');
+  if (!navigator.geolocation) {
+    alert('Location lookup is not available in this browser. Enter your start coordinates instead.');
+    return;
+  }
+  button.disabled = true;
+  navigator.geolocation.getCurrentPosition(position => {
+    document.getElementById('tripOriginLat').value = position.coords.latitude.toFixed(5);
+    document.getElementById('tripOriginLng').value = position.coords.longitude.toFixed(5);
+    document.getElementById('tripOriginLabel').value = 'Current location';
+    button.disabled = false;
+  }, error => {
+    button.disabled = false;
+    alert(error.message || 'Could not read your location. Enter start coordinates instead.');
+  }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+}
+
+async function buildTripPlan() {
+  const panel = document.getElementById('tripPlannerResult');
+  const button = document.getElementById('btnBuildTripPlan');
+  const originLat = parseFloat(document.getElementById('tripOriginLat').value);
+  const originLng = parseFloat(document.getElementById('tripOriginLng').value);
+  const destinationId = document.getElementById('tripDestination').value;
+  const destination = plannerPlaces.find(place => place.id === destinationId);
+  const preference = document.getElementById('tripPreference').value;
+  const preferShade = document.getElementById('tripPreferShade').checked;
+
+  if (!Number.isFinite(originLat) || !Number.isFinite(originLng) || Math.abs(originLat) > 90 || Math.abs(originLng) > 180) {
+    panel.textContent = 'Enter valid start latitude and longitude.';
+    return;
+  }
+  if (!destination) {
+    panel.textContent = 'Choose a destination from the list first.';
+    return;
+  }
+
+  button.disabled = true;
+  panel.textContent = 'Checking the destination forecast…';
+  let forecast = null;
+  try {
+    const response = await fetch(`/api/weather?lat=${encodeURIComponent(destination.latitude)}&lon=${encodeURIComponent(destination.longitude)}`);
+    forecast = await response.json();
+  } catch (err) {
+    forecast = { available: false, message: 'Weather is unavailable right now.' };
+  }
+  button.disabled = false;
+
+  const distance = haversineKm(originLat, originLng, destination.latitude, destination.longitude);
+  const rainRisk = forecast && forecast.available && (forecast.rainNowMm >= 0.2 || forecast.rainChanceNext6Hours >= 40);
+  const heatRisk = forecast && forecast.available && forecast.feelsLikeC >= 33;
+  let recommendedMode = preference;
+  if (preference === 'fastest' || preference === 'avoid-walking') recommendedMode = 'driving';
+  if ((rainRisk || heatRisk) && preference === 'walking') recommendedMode = 'transit';
+
+  panel.textContent = '';
+  const heading = document.createElement('h3');
+  heading.textContent = `Trip to ${destination.name}`;
+  panel.appendChild(heading);
+  const distanceLine = document.createElement('p');
+  distanceLine.textContent = `Direct distance: about ${distance.toFixed(1)} km. This is a straight-line estimate; Google Maps calculates road and transit routes and live travel times.`;
+  panel.appendChild(distanceLine);
+
+  const weatherLine = document.createElement('p');
+  if (forecast && forecast.available) {
+    weatherLine.textContent = `Destination forecast: ${forecast.condition}, ${forecast.temperatureC.toFixed(1)}°C (feels like ${forecast.feelsLikeC.toFixed(1)}°C); rain chance up to ${forecast.rainChanceNext6Hours}% in the next 6 hours. ${forecast.advice}`;
+  } else {
+    weatherLine.textContent = (forecast && forecast.message) || 'Weather forecast is unavailable. You can still open route choices.';
+  }
+  panel.appendChild(weatherLine);
+
+  const recommendation = document.createElement('p');
+  let recommendationText = `Recommended route: ${routeModeLabel(recommendedMode)}.`;
+  if (rainRisk || heatRisk) recommendationText += ' The forecast suggests limiting exposed walking where possible.';
+  recommendation.textContent = recommendationText;
+  panel.appendChild(recommendation);
+
+  if (preferShade) {
+    const shadeNote = document.createElement('p');
+    shadeNote.textContent = 'Shade coverage is not verified in SpotGem. Check the route map for covered walkways and parks before choosing an outdoor segment.';
+    panel.appendChild(shadeNote);
+  }
+
+  const linkRow = document.createElement('div');
+  linkRow.className = 'trip-route-links';
+  linkRow.appendChild(createGoogleRouteLink('Open recommended route in Google Maps', originLat, originLng, destination, recommendedMode));
+  const alternatives = ['transit', 'walking', 'driving'];
+  for (let i = 0; i < alternatives.length; i++) {
+    if (alternatives[i] !== recommendedMode) {
+      linkRow.appendChild(createGoogleRouteLink(routeModeLabel(alternatives[i]), originLat, originLng, destination, alternatives[i]));
+    }
+  }
+  if (preferShade) {
+    const shadeLink = document.createElement('a');
+    shadeLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`covered walkway near ${destination.name}`)}`;
+    shadeLink.target = '_blank';
+    shadeLink.rel = 'noopener noreferrer';
+    shadeLink.textContent = 'Search for covered walkways';
+    linkRow.appendChild(shadeLink);
+  }
+  panel.appendChild(linkRow);
+
+  const transitNote = document.createElement('p');
+  transitNote.textContent = 'Google Maps supplies live transit availability and travel times. Confirm fares before boarding; SpotGem cannot verify whether a bus route is free.';
+  panel.appendChild(transitNote);
+}
+
+function routeModeLabel(mode) {
+  if (mode === 'transit') return 'Public transport';
+  if (mode === 'walking') return 'Walking';
+  return 'Driving directions';
+}
+
+function createGoogleRouteLink(label, originLat, originLng, destination, mode) {
+  const link = document.createElement('a');
+  const mapMode = mode === 'transit' ? 'transit' : (mode === 'walking' ? 'walking' : 'driving');
+  link.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${originLat},${originLng}`)}&destination=${encodeURIComponent(`${destination.latitude},${destination.longitude}`)}&travelmode=${mapMode}`;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = label;
+  return link;
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const radians = value => value * Math.PI / 180;
+  const dLat = radians(lat2 - lat1);
+  const dLon = radians(lon2 - lon1);
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(radians(lat1)) * Math.cos(radians(lat2))
+    * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// -------------------------------------------------------------
+// 9. Event Bindings
 // -------------------------------------------------------------
 function bindEvents() {
   // Category Pills
@@ -694,11 +971,21 @@ function bindEvents() {
 
   document.getElementById('btnOpenAiModal').addEventListener('click', () => openModal('aiModal'));
   document.getElementById('closeAiModal').addEventListener('click', () => closeModal('aiModal'));
+  document.getElementById('btnOpenMapGuide').addEventListener('click', () => openModal('mapGuideModal'));
+  document.getElementById('closeMapGuideModal').addEventListener('click', () => closeModal('mapGuideModal'));
+  document.getElementById('btnAskMapGuide').addEventListener('click', askMapGuide);
 
   document.getElementById('btnOpenExceptionDemo').addEventListener('click', () => openModal('exceptionModal'));
   document.getElementById('closeExceptionModal').addEventListener('click', () => closeModal('exceptionModal'));
 
   document.getElementById('closeDetailModal').addEventListener('click', () => closeModal('detailModal'));
+  document.getElementById('btnOpenTripPlanner').addEventListener('click', () => {
+    openModal('tripPlannerModal');
+    loadPlannerDestinations();
+  });
+  document.getElementById('closeTripPlannerModal').addEventListener('click', () => closeModal('tripPlannerModal'));
+  document.getElementById('btnUseCurrentLocation').addEventListener('click', useCurrentLocationForTrip);
+  document.getElementById('btnBuildTripPlan').addEventListener('click', buildTripPlan);
 
   // Category switch in Add Modal
   document.getElementById('newCategory').addEventListener('change', (e) => {
@@ -1231,3 +1518,4 @@ function renderDioramaPins(places) {
     pinsLayer.appendChild(wrap);
   });
 }
+
