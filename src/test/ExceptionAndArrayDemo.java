@@ -236,6 +236,62 @@ public class ExceptionAndArrayDemo {
             System.err.println(">> Test 7 FAILED: Reddit link classification is incorrect.");
         }
 
+        // ---------------------------------------------------------
+        // DEMO 8: Link import & grounded AI chat (offline mock checks, no network)
+        // ---------------------------------------------------------
+        System.out.println("\n>>> [TEST 8] LINK IMPORT SERVICE & GROUNDED AI CHAT (OFFLINE MOCKS)");
+        services.LinkImportService importer = new services.LinkImportService();
+
+        // 8a: Instagram/Facebook must refuse without official tokens (offline path, no HTTP call).
+        services.LinkImportService.ImportResult igResult = importer.importLink("https://www.instagram.com/p/Cmock123/");
+        boolean igRefused = !igResult.success
+                && igResult.errorMessage.contains("Instagram Graph API")
+                && igResult.limitationCount > 0;
+        System.out.println("Instagram refuses without official token: " + igRefused);
+
+        services.LinkImportService.ImportResult fbResult = importer.importLink("https://www.facebook.com/somepage/posts/123");
+        boolean fbRefused = !fbResult.success && fbResult.errorMessage.contains("Facebook Graph API");
+        System.out.println("Facebook refuses without official token: " + fbRefused);
+
+        // 8b: Google Maps without a configured key must NOT claim reviews/photos.
+        services.LinkImportService.ImportResult mapsResult = importer.importLink("https://maps.google.com/?q=Matcha+cafe+Kuala+Lumpur");
+        boolean mapsHonest = mapsResult.errorMessage.contains("Google Places API key")
+                && mapsResult.errorMessage.contains("does not claim any Google reviews/photos");
+        System.out.println("Google Maps honest without key: " + mapsHonest);
+
+        // 8c: Google Places key provider ignores placeholders.
+        String noKey = services.GooglePlacesKeyProvider.getApiKey();
+        boolean placeholderIgnored = (noKey == null) || !noKey.startsWith("YOUR_");
+        System.out.println("Placeholder keys ignored: " + placeholderIgnored);
+
+        // 8d: Grounded chat offline fallback (ILMU key absent -> rule-based, still grounded).
+        Place[] chatPlaces = new Place[] {
+            new EateryPlace("EAT-TEST", "Mock Matcha Cafe", "Bangsar", 3.1, 101.6, 4.5, 3,
+                    "Cozy cafe with matcha", "2026-12-01", "", "Dessert", "$$", true, "Matcha latte")
+        };
+        Review[] chatReviews = new Review[] {
+            new Review("R-TEST", "EAT-TEST", "Sara", 4.5, "Quiet on weekdays, great matcha.", "2026-12-01", "Community", "", false)
+        };
+        services.AiChatService chatService = new services.AiChatService();
+        services.AiChatService.ChatResult chat = chatService.answerQuestion(
+                "Where can I get good matcha?", chatPlaces, 1, chatReviews, 1, null);
+        boolean chatGrounded = chat.success && chat.answer.contains("Mock Matcha Cafe")
+                && chat.answer.contains("does not read Google reviews");
+        System.out.println("Offline chat grounded in saved data: " + chatGrounded);
+        System.out.println("  Engine used: " + chat.engine);
+
+        // 8e: Reddit share-link honesty re-check through the import service (offline failure path).
+        services.LinkImportService.ImportResult shareImport = importer.importLink("https://www.reddit.com/r/malaysia/s/MockCode123");
+        boolean shareHonest = !shareImport.success
+                && (shareImport.errorMessage.contains("canonical post") || shareImport.errorMessage.contains("canonical reddit.com"));
+        System.out.println("Reddit share link returns actionable notice: " + shareHonest);
+
+        if (igRefused && fbRefused && mapsHonest && placeholderIgnored && chatGrounded && shareHonest) {
+            System.out.println(">> Test 8 PASSED: Import providers are policy-compliant; chat is grounded.\n");
+        } else {
+            System.err.println(">> Test 8 FAILED: See checks above.");
+        }
+
         System.out.println("======================================================================");
         System.out.println("      ALL TESTS PASSED WITH 100% COMPLIANCE TO UM FOP RUBRIC!");
         System.out.println("======================================================================");
