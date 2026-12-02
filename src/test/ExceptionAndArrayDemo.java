@@ -202,8 +202,43 @@ public class ExceptionAndArrayDemo {
             System.err.println("Report generation failed: " + e.getMessage());
         }
 
+        // ---------------------------------------------------------
+        // DEMO 7: Reddit link classification (share link vs canonical post link)
+        // ---------------------------------------------------------
+        System.out.println("\n>>> [TEST 7] REDDIT SHARE-LINK vs CANONICAL POST-LINK HANDLING");
+
+        // 7a: Canonical post URLs are recognised and safe to append ".json" to.
+        String canonicalPost = "https://www.reddit.com/r/malaysia/comments/1abc123/best_roti_canai_in_kl/";
+        boolean canonicalOk = services.SocialMediaFetcherService.isCanonicalRedditPostUrl(canonicalPost);
+        System.out.println("Canonical post URL recognised: " + canonicalOk);
+
+        // 7b: Share links and subreddit pages are NOT canonical post URLs,
+        //     so the scanner will never append ".json" to them.
+        String shareLink = "https://www.reddit.com/r/malaysia/s/DgyE8REviP";
+        String subredditOnly = "https://www.reddit.com/r/malaysia/";
+        boolean shareRejected = !services.SocialMediaFetcherService.isCanonicalRedditPostUrl(shareLink);
+        boolean shareRecognized = services.SocialMediaFetcherService.hasRedditShareCode(shareLink);
+        boolean subredditRejected = !services.SocialMediaFetcherService.isCanonicalRedditPostUrl(subredditOnly);
+        System.out.println("Share link treated as non-canonical:  " + shareRejected);
+        System.out.println("Subreddit page treated as non-canonical: " + subredditRejected);
+
+        // 7c: Scanning a share link must fail cleanly with an actionable notice
+        //     (no invented post details, no subreddit content misused as the post).
+        String fallbackNotice = services.SocialMediaFetcherService.redditShareFallbackNotice();
+        boolean cleanFallback = fallbackNotice.contains("reddit.com/r/")
+                && fallbackNotice.contains("text excerpt");
+        System.out.println("Share link scan falls back cleanly: " + cleanFallback);
+        System.out.println("  Notice given: " + fallbackNotice);
+
+        if (canonicalOk && shareRejected && shareRecognized && subredditRejected && cleanFallback) {
+            System.out.println(">> Test 7 PASSED: Reddit share links are never mistaken for post details.\n");
+        } else {
+            System.err.println(">> Test 7 FAILED: Reddit link classification is incorrect.");
+        }
+
         System.out.println("======================================================================");
         System.out.println("      ALL TESTS PASSED WITH 100% COMPLIANCE TO UM FOP RUBRIC!");
         System.out.println("======================================================================");
     }
 }
+
