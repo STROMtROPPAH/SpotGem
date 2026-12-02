@@ -26,7 +26,7 @@ import java.net.URI;
  * 3. Plain Java Arrays with counters (Zero Collections Framework: no ArrayList, no HashMap)
  * 4. Custom Exceptions (AIServiceException, PlaceNotFoundException, DuplicatePlaceException, InvalidRatingException, StorageCapacityException, EmptyReviewException, InvalidInputException, LoginFailedException)
  * 5. Persistent File I/O (places.txt, reviews.txt, users.txt, ai_log.txt, summary_report.txt)
- * 6. Single AI Helper class (AIHelper.ask(prompt)) with live Gemini API & offline fallback
+ * 6. Single AI Helper class (AIHelper.ask(prompt)) with live ILMU API & offline fallback
  */
 public class Main {
     private static final int PORT = 8080;
@@ -78,7 +78,7 @@ public class Main {
         // 4. Check AI Status
         String apiKey = AIHelper.getApiKey();
         if (apiKey != null && !apiKey.isEmpty()) {
-            System.out.println("[AI Integration] Gemini API key configured from config.txt. Live AI enabled!");
+            System.out.println("[AI Integration] ILMU API key configured from config.txt. Live AI enabled!");
         } else {
             System.out.println("[AI Integration] No API key in config.txt. AIServiceException fallback engine active.");
         }

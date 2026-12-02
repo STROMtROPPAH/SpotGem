@@ -26,9 +26,9 @@ SpotGem empowers the local community to:
 | **No Java Collections** | `ArrayList`, `LinkedList`, `HashMap` are strictly **NOT** used anywhere to store objects. | `PlaceManager.java`, `ReviewManager.java` |
 | **Plain Arrays Only** | Managed via plain arrays (`Place[]`, `Review[]`) with integer counter variables and manual shifting/resizing. | `PlaceManager.java` (`places[placeCount++]`) |
 | **Inheritance & Polymorphism** | Abstract parent `Place` with overridden methods in `HiddenGemPlace`, `EateryPlace`, and `HangoutSpot`. Second hierarchy: `User` -> `CommunityMember`, `GemSpotterAdmin`. | `src/models/*.java` |
-| **Custom Exceptions** | 6 custom exceptions: `AIServiceException`, `InvalidRatingException`, `DuplicatePlaceException`, `PlaceNotFoundException`, `EmptyReviewException`, `StorageCapacityException`. | `src/exceptions/*.java` |
+| **Custom Exceptions** | Implements the six rubric exceptions (`AIServiceException`, `InvalidRatingException`, `DuplicatePlaceException`, `PlaceNotFoundException`, `EmptyReviewException`, `StorageCapacityException`), plus input, authentication, and data-format exceptions used by the application. | `src/exceptions/*.java` |
 | **Mandatory AI Helper** | Exactly ONE helper class (`AIHelper`) with method `String ask(String prompt)`. Uses `HttpURLConnection` and parses JSON with String methods (no JSON libraries). | `src/services/AIHelper.java` |
-| **API Key in config.txt** | Reads Gemini API key from `data/config.txt`. Real key never hardcoded in source code. | `data/config.txt` |
+| **API Key in config.txt** | Reads the ILMU API key from `data/config.txt`. Real key never hardcoded in source code. | `data/config.txt` |
 | **AIServiceException Fallback** | When key or internet is missing, `AIHelper` throws `AIServiceException`; caught cleanly with offline fallback. | `AiHypeAnalyzerService.java` |
 | **AI Logging** | Every AI request and reply is saved to `data/ai_log.txt`. | `data/ai_log.txt` |
 | **File I/O (.txt)** | Reads and writes delimited records to `places.txt` and `reviews.txt`. Full state restoration on restart. | `FileStorageService.java` |
@@ -44,13 +44,15 @@ SpotGem empowers the local community to:
 | **Leader (Member 1)** | Server & Integration | `Main.java`, `SpotGemServer.java` | System introduction, how Java built-in `HttpServer` connects the GUI frontend to the Java backend without external frameworks. |
 | **Member 2** | Data Models & Arrays | `Place.java`, `HiddenGemPlace.java`, `EateryPlace.java`, `HangoutSpot.java`, `User.java`, `Review.java`, `PlaceManager.java` | Inheritance hierarchy, polymorphic method overrides (`getPlaceType()`, `calculateAuthenticityScore()`), and using plain arrays (`Place[] places`, `int placeCount`) instead of `ArrayList`. |
 | **Member 3** | File I/O & Custom Exceptions | `FileStorageService.java`, `ReportGenerator.java`, all custom exception classes in `src/exceptions/` | Saving/loading `.txt` files with `BufferedReader`/`PrintWriter`, demonstrating custom exceptions thrown & caught (`InvalidRatingException`, `DuplicatePlaceException`, etc.), and report generation to `reports/`. |
-| **Member 4** | AI Integration & Hype Check | `AIHelper.java`, `AiHypeAnalyzerService.java`, `SocialMediaFetcherService.java` | How `AIHelper.ask(prompt)` connects to Gemini AI using `HttpURLConnection`, String-based JSON parsing, `ai_log.txt` logging, and how `AIServiceException` triggers the offline fallback engine. |
+| **Member 4** | AI Integration & Hype Check | `AIHelper.java`, `AiHypeAnalyzerService.java`, `SocialMediaFetcherService.java` | How `AIHelper.ask(prompt)` connects to ILMU using `HttpURLConnection`, String-based JSON parsing, `ai_log.txt` logging, and how `AIServiceException` triggers the offline fallback engine. |
 
 ---
 
 ## 4. How to Run
 
 ### Method 1: Double-click Windows Script (Recommended)
+For live ILMU AI, add your API key to `data/config.txt` as `ILMU_API_KEY=...`. Create the key in the ILMU Console and keep it private. Without a configured key, the application uses its offline fallback. The selected model is `ilmu-mini-v3.3`; ILMU documents it as a pay-as-you-go model, so requests may use account credits.
+
 Simply double-click:
 ```
 run.bat
@@ -100,7 +102,7 @@ REV-001|GEM-001|student_dan|5.0|Super chill place. Barely anyone knows about the
 
 ### `data/config.txt`
 ```
-GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE
+ILMU_API_KEY=YOUR_ILMU_API_KEY_HERE
 ```
 
 ### `data/ai_log.txt`

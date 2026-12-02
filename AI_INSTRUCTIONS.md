@@ -44,7 +44,7 @@ Use the custom exception classes in `src/exceptions/` for invalid states—never
 ## 4. AI Integration Rules (`AIHelper`)
 - **Single AI Entry Point:** Route **every** AI call through `AIHelper.ask(String prompt)` in `src/services/AIHelper.java`.
 - **HTTP & JSON:** Use `java.net.HttpURLConnection` and build/parse JSON with plain `String` methods (`indexOf`, `substring`).
-- **API Key Safety:** Read the Gemini API key from `data/config.txt`. **NEVER** hardcode an API key in `.java` files or commit `data/config.txt` to GitHub/submission ZIPs.
+- **API Key Safety:** Read the ILMU API key from `data/config.txt`. **NEVER** hardcode an API key in `.java` files or commit `data/config.txt` to GitHub/submission ZIPs.
 - **Fallback Required:** If the key or internet is unavailable, `AIHelper` throws `AIServiceException`. Catch it and fall back cleanly (e.g. offline NLP in `AiHypeAnalyzerService`) so the app never crashes.
 - **Logging:** Log every AI reply to `data/ai_log.txt`.
 

@@ -599,7 +599,7 @@ public class SpotGemServer {
                     userManager.authenticate("admin", "wrong_password");
                     result = "{\"status\":\"FAIL\",\"message\":\"Should have thrown LoginFailedException\"}";
                 } else if ("ai_service".equalsIgnoreCase(type)) {
-                    throw new AIServiceException("Gemini API key missing or network unreachable in config.txt. Offline fallback activated.");
+                    throw new AIServiceException("ILMU API key missing or network unreachable in config.txt. Offline fallback activated.");
                 } else if ("storage_capacity".equalsIgnoreCase(type)) {
                     throw new StorageCapacityException("Maximum storage limit of 1000 places reached in plain array.");
                 } else if ("generate_report".equalsIgnoreCase(type)) {

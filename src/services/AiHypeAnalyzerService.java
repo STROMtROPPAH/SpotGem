@@ -39,7 +39,7 @@ public class AiHypeAnalyzerService {
         return fetcherService;
     }
 
-    public boolean hasGeminiKey() {
+    public boolean hasAiApiKey() {
         String key = AIHelper.getApiKey();
         return key != null && !key.isEmpty();
     }
@@ -61,7 +61,7 @@ public class AiHypeAnalyzerService {
         public String[] detectedKeywords = new String[10];
         public int keywordCount = 0;
         public String recommendedAction = "Highly recommended for students looking for a genuine experience!";
-        public String engineUsed = "Google Gemini AI (Live)";
+        public String engineUsed = "ILMU AI (Live)";
         public String realScannedContent = "";
 
         public String toJson() {
@@ -113,9 +113,7 @@ public class AiHypeAnalyzerService {
             content = "Spot recommendation in Kuala Lumpur";
         }
 
-        // 1. Try Google Gemini AI via AIHelper
-        try {
-            String prompt = "You are SpotGem Anti-Hype AI for Universiti Malaya FOP Hackathon (Track 7: Community & Social Impact).\n"
+        String prompt = "You are SpotGem Anti-Hype AI for Universiti Malaya FOP Hackathon (Track 7: Community & Social Impact).\n"
                     + "Analyze this post / caption / review for promotional marketing hype vs genuine local quality:\n"
                     + "\"" + content + "\"\n\n"
                     + "Respond ONLY in this format:\n"
@@ -126,22 +124,31 @@ public class AiHypeAnalyzerService {
                     + "EXPLANATION: <2-3 sentence analysis>\n"
                     + "ACTION: <1 sentence student advice>";
 
+        // 1. Try ILMU AI via AIHelper
+        try {
             String rawReply = AIHelper.ask(prompt);
             return parseAiReply(rawReply, content, scannedNotes);
 
         } catch (AIServiceException e) {
             // 2. Fallback: Catch AIServiceException and run offline NLP analysis
             System.out.println("[AI Fallback] " + e.getMessage() + " -> Running offline NLP engine.");
-            return runOfflineHeuristic(content, scannedNotes, e.getMessage());
+            AnalysisResult fallback = runOfflineHeuristic(content, scannedNotes, e.getMessage());
+            AIHelper.logAiReply(prompt, "[OFFLINE FALLBACK]\n"
+                    + "ENGINE: " + fallback.engineUsed + "\n"
+                    + "VERDICT: " + fallback.verdictTitle + "\n"
+                    + "HYPE_INDEX: " + fallback.hypeIndex + "\n"
+                    + "EXPLANATION: " + fallback.explanation + "\n"
+                    + "ACTION: " + fallback.recommendedAction);
+            return fallback;
         }
     }
 
     /**
-     * Parses the structured text reply from Gemini AI into an AnalysisResult.
+     * Parses the structured text reply from ILMU into an AnalysisResult.
      */
     private AnalysisResult parseAiReply(String reply, String rawContent, String scannedNotes) {
         AnalysisResult res = new AnalysisResult();
-        res.engineUsed = "Google Gemini AI (Live)";
+        res.engineUsed = "ILMU AI (Live)";
         res.realScannedContent = scannedNotes;
 
         String[] lines = reply.split("\n");
@@ -175,7 +182,7 @@ public class AiHypeAnalyzerService {
     }
 
     /**
-     * Offline NLP Heuristic Engine (Fallback when Gemini AI / internet is unavailable).
+     * Offline NLP Heuristic Engine (Fallback when ILMU / internet is unavailable).
      */
     private AnalysisResult runOfflineHeuristic(String text, String scannedNotes, String reason) {
         AnalysisResult res = new AnalysisResult();

@@ -19,7 +19,7 @@ import java.io.File;
  * 2. Plain Arrays with counter variables (Zero Java Collections)
  * 3. All Custom Exceptions properly thrown & caught
  * 4. File I/O Save & Reload verification (places.txt, reviews.txt, users.txt)
- * 5. Single AIHelper class with Gemini AI integration & AIServiceException fallback
+ * 5. Single AIHelper class with ILMU AI integration & AIServiceException fallback
  * 6. Automated analytical report generation to reports/summary_report.txt
  */
 public class ExceptionAndArrayDemo {
