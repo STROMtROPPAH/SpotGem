@@ -278,6 +278,15 @@ public class SocialMediaFetcherService {
                 + "(or paste a text excerpt you have permission to share), and scan that instead.";
     }
 
+    /** Public wrappers so other services reuse the same parsing logic (no regex/collections). */
+    public static String extractJsonFieldPublic(String json, String key) {
+        return extractJsonField(json, key);
+    }
+
+    public static String extractMetaTagPublic(String html, String attributeMatch) {
+        return extractMetaTag(html, attributeMatch);
+    }
+
     /**
      * Share links redirect to the subreddit landing page, so we fetch that public
      * page and look for the share code appearing next to a post permalink
