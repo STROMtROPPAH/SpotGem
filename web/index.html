@@ -65,6 +65,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/></svg>
         <span>Verify link</span>
       </button>
+      <button class="btn btn-secondary" id="btnOpenMapGuide">Ask map guide</button>
       <button class="btn btn-primary" id="btnOpenAddModal">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         <span>Add place</span>
@@ -211,7 +212,7 @@
             <select id="tripPreference">
               <option value="transit">Public transport, with short walks</option>
               <option value="walking">Walk</option>
-              <option value="fastest">Fastest (driving directions)</option>
+              <option value="fastest">Fastest road route (driving)</option>
               <option value="avoid-walking">Minimize walking (driving directions)</option>
             </select>
           </div>
@@ -230,6 +231,28 @@
     </div>
   </div>
 
+  <!-- MODAL: AI map guide grounded in SpotGem's saved catalog -->
+  <div class="modal-overlay" id="mapGuideModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeMapGuideModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Ask the SpotGem map guide</h2>
+          <p>Get suggestions using places and community notes saved in this project.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="mapGuideQuestion">What are you looking for?</label>
+          <textarea id="mapGuideQuestion" rows="3" placeholder="Try: Find an affordable place to study with Wi-Fi."></textarea>
+          <span class="field-hint">It does not search Google, TikTok, Reddit, or other live platforms. Use Plan a trip for route and weather links.</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnAskMapGuide">Get suggestions</button>
+        <div class="review-insights-card" id="mapGuideAnswer" style="display:none;" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 2: Social Media Link Scanner & AI Verification (Track 7) -->
   <div class="modal-overlay" id="aiModal">
     <div class="modal modal-md">
@@ -237,7 +260,7 @@
       <div class="modal-header">
         <div>
           <h2>Social content verification</h2>
-          <p>Check public post details when a platform makes them available, or paste review excerpts for an authenticity check.</p>
+          <p>Check basic public details when a platform exposes them, or paste an excerpt for an authenticity check.</p>
         </div>
       </div>
       <div class="modal-body">
@@ -249,7 +272,7 @@
               Scan link
             </button>
           </div>
-          <span class="field-hint">Private posts, blocked pages, and inaccessible comments cannot be read. You can paste text you have permission to share below.</span>
+          <span class="field-hint">This does not import Google Maps reviews/photos or TikTok comments. Reddit comments may appear if returned publicly. Private or blocked content cannot be read; you can paste text you have permission to share below.</span>
         </div>
 
         <!-- Scanned Content Preview -->

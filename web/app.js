@@ -272,6 +272,10 @@ async function openPlaceDetails(placeId) {
       const hypeBadge = r.isHypeFlagged 
         ? `<div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; font-size: 11px; padding: 4px 8px; border-radius: 4px; margin-top: 6px; font-weight: 500;">Notice: Content flagged for viral promotional markers.</div>`
         : '';
+      const sharedUrl = toSafeHttpUrl(r.sourceUrl);
+      const sharedLink = sharedUrl
+        ? `<a href="${escapeHtml(sharedUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px; display:inline-block; margin-top:5px;">Open community-shared post or media</a>`
+        : '';
 
       reviewsHtml += `
         <div style="border-bottom: 1px solid var(--border-hairline); padding: 10px 0;">
@@ -280,6 +284,7 @@ async function openPlaceDetails(placeId) {
             <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: var(--text-secondary);">Rating ${r.rating.toFixed(1)}</span>
           </div>
           <p style="font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4;">${r.comment}</p>
+          ${sharedLink}
           ${hypeBadge}
           <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-muted); margin-top: 4px; display: block;">${r.date}</span>
         </div>
@@ -335,6 +340,11 @@ async function openPlaceDetails(placeId) {
           <label>Observed quality and authenticity</label>
           <textarea id="revComment" rows="2" placeholder="Note down pricing, wait times, food quality, or working atmosphere..." required></textarea>
         </div>
+        <div class="form-group">
+          <label for="revSourceLink">Public post, photo, or video link (optional)</label>
+          <input type="url" id="revSourceLink" placeholder="https://...">
+          <span class="field-hint">The link is saved with your note. SpotGem does not download the post or media.</span>
+        </div>
         <button type="submit" class="btn btn-primary" style="font-size: 12px; height: 32px;">Save review</button>
       </form>
     </div>
@@ -387,11 +397,62 @@ function appendInsightLine(panel, label, value) {
   panel.appendChild(paragraph);
 }
 
+function toSafeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[character]));
+}
+
+async function askMapGuide() {
+  const question = document.getElementById('mapGuideQuestion').value.trim();
+  const button = document.getElementById('btnAskMapGuide');
+  const panel = document.getElementById('mapGuideAnswer');
+  if (!question) {
+    panel.style.display = 'block';
+    panel.textContent = 'Enter a question about places in the map first.';
+    return;
+  }
+  button.disabled = true;
+  panel.style.display = 'block';
+  panel.textContent = 'Checking the SpotGem catalog and community notes…';
+  try {
+    const response = await fetch('/api/ai/map-guide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: question })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Could not answer that question.');
+    panel.textContent = '';
+    const source = document.createElement('p');
+    source.textContent = `Guide: ${result.engine}`;
+    const answer = document.createElement('p');
+    answer.style.whiteSpace = 'pre-wrap';
+    answer.textContent = result.answer;
+    panel.appendChild(source);
+    panel.appendChild(answer);
+  } catch (error) {
+    panel.textContent = `Could not load map suggestions: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function submitReview(e, placeId) {
   e.preventDefault();
   const author = document.getElementById('revAuthor').value;
   const rating = parseFloat(document.getElementById('revRating').value);
   const comment = document.getElementById('revComment').value;
+  const sourceLink = document.getElementById('revSourceLink').value.trim();
 
   try {
     const res = await fetch('/api/reviews', {
@@ -402,7 +463,8 @@ async function submitReview(e, placeId) {
         reviewerName: author,
         rating: rating,
         comment: comment,
-        sourcePlatform: 'Community'
+        sourcePlatform: 'Community',
+        sourceLink: sourceLink
       })
     });
 
@@ -909,6 +971,9 @@ function bindEvents() {
 
   document.getElementById('btnOpenAiModal').addEventListener('click', () => openModal('aiModal'));
   document.getElementById('closeAiModal').addEventListener('click', () => closeModal('aiModal'));
+  document.getElementById('btnOpenMapGuide').addEventListener('click', () => openModal('mapGuideModal'));
+  document.getElementById('closeMapGuideModal').addEventListener('click', () => closeModal('mapGuideModal'));
+  document.getElementById('btnAskMapGuide').addEventListener('click', askMapGuide);
 
   document.getElementById('btnOpenExceptionDemo').addEventListener('click', () => openModal('exceptionModal'));
   document.getElementById('closeExceptionModal').addEventListener('click', () => closeModal('exceptionModal'));

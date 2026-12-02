@@ -7,8 +7,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Real-time Social Media Scraper & Link Scanner.
- * Fetches real captions, titles, creator metadata, and comments from TikTok, Reddit, and Web links.
+ * Limited public-page metadata reader for social links.
+ * Public details may be unavailable; this is not a Google Maps review/photo or TikTok comment importer.
  * Plain Java only - Strictly adheres to NO Java Collections (java.util.*).
  */
 public class SocialMediaFetcherService {
@@ -55,7 +55,7 @@ public class SocialMediaFetcherService {
     }
 
     /**
-     * Resolves short links (like vt.tiktok.com) and fetches real content & comments.
+     * Resolves a public link and reads metadata that the platform makes available without login.
      */
     public ScrapedPostData fetchPostData(String inputUrl) {
         ScrapedPostData result = new ScrapedPostData();
@@ -135,7 +135,7 @@ public class SocialMediaFetcherService {
     }
 
     /**
-     * Fetches real metadata and caption for TikTok using TikTok's open oEmbed API and HTML OpenGraph tags.
+     * Attempts to read public TikTok metadata using its oEmbed endpoint and page tags.
      */
     private void fetchTikTokRealData(String tiktokUrl, ScrapedPostData data) {
         // 1. Query TikTok oEmbed API: https://www.tiktok.com/oembed?url=...
@@ -178,7 +178,7 @@ public class SocialMediaFetcherService {
     }
 
     /**
-     * Fetches real Reddit post content and top comments using Reddit's JSON API.
+     * Attempts to read a public Reddit post and returned comments using its JSON view.
      */
     private void fetchRedditRealData(String redditUrl, ScrapedPostData data) {
         String cleanUrl = redditUrl.split("\\?")[0];

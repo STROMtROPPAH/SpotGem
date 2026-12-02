@@ -61,6 +61,7 @@ public class SpotGemServer {
         server.createContext("/api/reviews", new ReviewsApiHandler());
         server.createContext("/api/users", new UsersApiHandler());
         server.createContext("/api/ai/analyze", new AiAnalyzeApiHandler());
+        server.createContext("/api/ai/map-guide", new AiMapGuideApiHandler());
         server.createContext("/api/ai/review-insights", new AiReviewInsightsApiHandler());
         server.createContext("/api/ai/extract", new AiExtractApiHandler());
         server.createContext("/api/social/scan-link", new SocialScanApiHandler());
@@ -515,6 +516,23 @@ public class SpotGemServer {
                 sendJsonResponse(exchange, 404, "{\"error\":\"PlaceNotFoundException\",\"message\":\""
                         + e.getMessage().replace("\"", "\\\"") + "\"}");
             }
+        }
+    }
+
+    private class AiMapGuideApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"success\":false,\"message\":\"Method not allowed\"}");
+                return;
+            }
+            String question = extractJsonString(readBody(exchange), "question");
+            if (question.trim().isEmpty()) {
+                sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"Enter a question first.\"}");
+                return;
+            }
+            String result = aiService.answerMapQuestion(question, placeManager.getAllPlaces(), reviewManager.getAllReviews());
+            sendJsonResponse(exchange, 200, result);
         }
     }
 

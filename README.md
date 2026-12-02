@@ -17,8 +17,13 @@ SpotGem empowers the local community to:
 5. **Automated Analytics Reports:** Generates structured summary reports directly into `reports/summary_report.txt`.
 6. **Community Review Insights:** Summarizes the notes saved in SpotGem and shows strengths and watch-outs. It does not claim to read outside review platforms.
 7. **Weather-aware Trip Planner:** Compares public transport, walking, and driving directions, checks a short destination forecast, and links to live Google Maps directions.
+8. **AI Map Guide:** Answers questions about saved places and community notes through ILMU, with a rule-based offline guide when ILMU is unavailable.
+9. **Community-shared media links:** Contributors can attach a public post, photo, or video link to a saved community note so it appears with the place on the map.
+10. **Student-friendly discovery:** Search place descriptions, price tiers, Wi-Fi, and community notes for budget and study options. Offers are community-reported and must be confirmed with the business.
 
-The planner uses a straight-line distance as a rough reference; Google Maps supplies route geometry, transit availability, fares, and travel times. SpotGem has no verified shade-coverage dataset, so it flags weather concerns and can search for covered walkways, but cannot guarantee a shaded path. Forecasts are provided by Open-Meteo and may be unavailable without an internet connection.
+The planner uses a straight-line distance as a rough reference; Google Maps supplies route geometry and current route options. SpotGem cannot independently verify a free bus fare, transit availability, fare, or travel time. It opens walking, transit, and driving options so the user can compare them. SpotGem has no verified shade-coverage dataset, so it flags weather concerns and can link to a covered-walkway search, but cannot guarantee a shaded path. Forecasts are provided by Open-Meteo and may be unavailable without an internet connection.
+
+The map guide uses only the SpotGem catalog and saved community notes. It is not a general web-search assistant. The shared-media feature stores a link and does not download or host the linked photo/video.
 
 ---
 
@@ -57,7 +62,7 @@ The planner uses a straight-line distance as a rough reference; Google Maps supp
 ### Method 1: Double-click Windows Script (Recommended)
 For live ILMU AI, add your API key to `data/config.txt` as `ILMU_API_KEY=...`. Create the key in the ILMU Console and keep it private. Without a configured key, the application uses its offline fallback. The selected model is `ilmu-mini-v3.3`; ILMU documents it as a pay-as-you-go model, so requests may use account credits.
 
-The social link scanner can read public metadata when a platform allows it. Private posts, blocked pages, and inaccessible comments are not fetched; users can paste text they have permission to share into the verifier. It does not aggregate live reviews from Google Maps, Facebook, TikTok, or YouTube.
+The social link scanner may read basic public page metadata when a platform allows it; public Reddit details may also include comments when returned. It does not import Google Maps reviews or photos, TikTok comments, or a cross-platform review feed. Private posts, blocked pages, and inaccessible comments cannot be read. For a dependable evidence trail, contributors can paste text they have permission to share and attach its public link to a SpotGem community note. If a link contains no readable text, the verifier returns “not enough evidence” instead of inventing a review.
 
 Simply double-click:
 ```
