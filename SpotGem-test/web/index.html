@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpotGem — Urban Field Guide & Community Verification</title>
+  
+  <!-- Leaflet CSS for Interactive Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono for tabular metrics -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Top App Header -->
+  <header class="app-header blur-bar">
+    <div class="header-left">
+      <div class="brand">
+        <!-- Quiet Architectural Geometric SVG Mark -->
+        <svg class="brand-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-title">SpotGem</span>
+          <span class="brand-subtitle">Urban Field Guide &bull; Community Verification</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Realtime Metric Badges (Tabular figures, quiet chrome) -->
+    <div class="header-metrics">
+      <div class="metric-item">
+        <span class="metric-val" id="statTotalPlaces">0</span>
+        <span class="metric-lbl">Cataloged</span>
+      </div>
+      <div class="metric-divider"></div>
+      <div class="metric-item">
+        <span class="metric-val" id="statGems">0</span>
+        <span class="metric-lbl">Hidden gems</span>
+      </div>
+      <div class="metric-divider"></div>
+      <div class="metric-item">
+        <span class="metric-val metric-warning" id="statHypeAlerts">0</span>
+        <span class="metric-lbl">Hype alerts</span>
+      </div>
+      <div class="metric-divider"></div>
+      <div class="metric-item">
+        <span class="metric-val" id="statReviews">0</span>
+        <span class="metric-lbl">Reviews</span>
+      </div>
+    </div>
+
+    <!-- Header Actions (Line icons, standard heights, no emoji) -->
+    <div class="header-actions">
+      <button class="btn btn-secondary" id="btnOpenTripPlanner">
+        <span>Plan a trip</span>
+      </button>
+      <button class="btn btn-secondary" id="btnOpenAiModal">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/></svg>
+        <span>Verify link</span>
+      </button>
+      <button class="btn btn-secondary" id="btnOpenMapGuide">Ask map guide</button>
+      <button class="btn btn-primary" id="btnOpenAddModal">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        <span>Add place</span>
+      </button>
+      <button class="btn btn-ghost" id="btnOpenExceptionDemo" title="FOP exception and rubric verification">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+        <span>Audit</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Split Layout -->
+  <div class="main-container">
+    
+    <!-- Left Sidebar: Filters & Cards List -->
+    <aside class="sidebar">
+      <div class="sidebar-content" id="sidebarContent" aria-hidden="false">
+      <div class="sidebar-search">
+        <div class="search-box">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="searchInput" placeholder="Search places, streets, categories...">
+          <button id="clearSearchBtn" class="clear-btn" style="display:none;">&times;</button>
+        </div>
+      </div>
+
+      <!-- From Uiverse.io by mymiamo; adapted as SpotGem's 2x2 place filters. -->
+      <div class="category-pills">
+        <button class="pill active" type="button" data-category="ALL" aria-pressed="true">
+          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M11.47 3.841a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.061l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 1 0 1.061 1.06l8.69-8.689Z"></path><path d="m12 5.432 8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V21a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.432Z"></path></svg>
+          <span>All places</span>
+        </button>
+        <button class="pill" type="button" data-category="GEM" aria-pressed="false">
+          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 21a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3V18a3 3 0 0 0 3 3h15ZM1.5 10.146V6a3 3 0 0 1 3-3h5.379a2.25 2.25 0 0 1 1.59.659l2.122 2.121c.14.141.331.22.53.22H19.5a3 3 0 0 1 3 3v1.146A4.483 4.483 0 0 0 19.5 9h-15a4.483 4.483 0 0 0-3 1.146Z"></path></svg>
+          <span>Hidden gems</span>
+        </button>
+        <button class="pill" type="button" data-category="EAT" aria-pressed="false">
+          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6.75 2.25A.75.75 0 0 1 7.5 3v1.5h9V3A.75.75 0 0 1 18 3v1.5h.75a3 3 0 0 1 3 3v11.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3H6V3a.75.75 0 0 1 .75-.75Zm13.5 9a1.5 1.5 0 0 0-1.5-1.5H5.25a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5v-7.5Z" clip-rule="evenodd"></path></svg>
+          <span>Food &amp; dining</span>
+        </button>
+        <button class="pill" type="button" data-category="HAN" aria-pressed="false">
+          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17.004 10.407c.138.435-.216.842-.672.842h-3.465a.75.75 0 0 1-.65-.375l-1.732-3c-.229-.396-.053-.907.393-1.004a5.252 5.252 0 0 1 6.126 3.537ZM8.12 8.464c.307-.338.838-.235 1.066.16l1.732 3a.75.75 0 0 1 0 .75l-1.732 3c-.229.397-.76.5-1.067.161A5.23 5.23 0 0 1 6.75 12a5.23 5.23 0 0 1 1.37-3.536ZM10.878 17.13c-.447-.098-.623-.608-.394-1.004l1.733-3.002a.75.75 0 0 1 .65-.375h3.465c.457 0 .81.407.672.842a5.252 5.252 0 0 1-6.126 3.539Z"></path><path fill-rule="evenodd" d="M21 12.75a.75.75 0 1 0 0-1.5h-.783a8.22 8.22 0 0 0-.237-1.357l.734-.267a.75.75 0 1 0-.513-1.41l-.735.268a8.24 8.24 0 0 0-.689-1.192l.6-.503a.75.75 0 1 0-.964-1.149l-.6.504a8.3 8.3 0 0 0-1.054-.885l.391-.678a.75.75 0 1 0-1.299-.75l-.39.676a8.188 8.188 0 0 0-1.295-.47l.136-.77a.75.75 0 0 0-1.477-.26l-.136.77a8.36 8.36 0 0 0-1.377 0l-.136-.77a.75.75 0 1 0-1.477.26l.136.77c-.448.121-.88.28-1.294.47l-.39-.676a.75.75 0 0 0-1.3.75l.392.678a8.29 8.29 0 0 0-1.054.885l-.6-.504a.75.75 0 1 0-.965 1.149l.6.503a8.243 8.243 0 0 0-.689 1.192L3.8 8.216a.75.75 0 1 0-.513 1.41l.735.267a8.222 8.222 0 0 0-.238 1.356h-.783a.75.75 0 0 0 0 1.5h.783c.042.464.122.917.238 1.356l-.735.268a.75.75 0 0 0 .513 1.41l.735-.268c.197.417.428.816.69 1.191l-.6.504a.75.75 0 0 0 .963 1.15l.601-.505c.326.323.679.62 1.054.885l-.392.68a.75.75 0 0 0 1.3.75l.39-.679c.414.192.847.35 1.294.471l-.136.77a.75.75 0 0 0 1.477.261l.137-.772a8.332 8.332 0 0 0 1.376 0l.136.772a.75.75 0 1 0 1.477-.26l-.136-.771a8.19 8.19 0 0 0 1.294-.47l.391.677a.75.75 0 0 0 1.3-.75l-.393-.679a8.29 8.29 0 0 0 1.054-.885l.601.504a.75.75 0 0 0 .964-1.15l-.6-.503c.261-.375.492-.774.69-1.191l.735.267a.75.75 0 1 0 .512-1.41l-.734-.267c.115-.439.195-.892.237-1.356h.784Zm-2.657-3.06a6.744 6.744 0 0 0-1.19-2.053 6.784 6.784 0 0 0-1.82-1.51A6.705 6.705 0 0 0 12 5.25a6.8 6.8 0 0 0-1.225.11 6.7 6.7 0 0 0-2.15.793 6.784 6.784 0 0 0-2.952 3.489.76.76 0 0 1-.036.098A6.74 6.74 0 0 0 5.251 12a6.74 6.74 0 0 0 3.366 5.842l.009.005a6.704 6.704 0 0 0 2.18.798l.022.003a6.792 6.792 0 0 0 2.368-.004 6.704 6.704 0 0 0 2.205-.811 6.785 6.785 0 0 0 1.762-1.484l.009-.01.009-.01a6.743 6.743 0 0 0 1.18-2.066c.253-.707.39-1.469.39-2.263a6.74 6.74 0 0 0-.408-2.309Z" clip-rule="evenodd"></path></svg>
+          <span>Work &amp; hangouts</span>
+        </button>
+      </div>
+
+      <!-- Filter Subrow -->
+      <div class="filter-subrow">
+        <span class="filter-count" id="placesCountText">0 places listed</span>
+        <select id="ratingFilter" class="select-filter">
+          <option value="0">Any rating</option>
+          <option value="4.0">Rated 4.0+</option>
+          <option value="4.7">Rated 4.7+ (Top tier)</option>
+        </select>
+      </div>
+
+      <!-- Places List Scrollable Container -->
+      <div class="places-list" id="placesList">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Connecting to catalog...</p>
+        </div>
+      </div>
+      </div>
+      <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Minimize sidebar" aria-controls="sidebarContent" aria-expanded="true" title="Minimize sidebar">
+        <span aria-hidden="true">&gt;</span>
+      </button>
+    </aside>
+
+    <!-- Right Side: Interactive Map (The Hero Visual Moment) -->
+    <main class="map-wrapper" id="mapWrapper">
+      <div id="map"></div>
+
+      <div class="map-controls" id="mapControls">
+        <button class="map-controls-trigger" id="mapControlsToggle" type="button" aria-expanded="false" aria-controls="mapControlsMenu">
+          <span>Map controls</span>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <div class="map-controls-menu" id="mapControlsMenu" hidden>
+          <button class="map-control-action" id="mapZoomIn" type="button"><span>Zoom in</span><kbd>+</kbd></button>
+          <button class="map-control-action" id="mapZoomOut" type="button"><span>Zoom out</span><kbd>−</kbd></button>
+          <div class="map-control-divider"></div>
+          <div class="map-theme-toggle">
+            <span>Dark mode</span>
+            <!-- From Uiverse.io by RiccardoRapelli - https://uiverse.io/RiccardoRapelli/jolly-chicken-91
+            MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) -->
+            <label class="spotgem-theme-switch" aria-label="Dark mode">
+              <input id="darkModeToggle" type="checkbox" role="switch" aria-label="Dark mode">
+              <span class="theme-slider round" aria-hidden="true">
+                <span class="sun-moon">
+                  <svg id="theme-moon-dot-1" class="moon-dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-moon-dot-2" class="moon-dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-moon-dot-3" class="moon-dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-light-ray-1" class="light-ray" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-light-ray-2" class="light-ray" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-light-ray-3" class="light-ray" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-cloud-1" class="cloud-dark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-cloud-2" class="cloud-dark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-cloud-3" class="cloud-dark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-cloud-4" class="cloud-light" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-cloud-5" class="cloud-light" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                  <svg id="theme-cloud-6" class="cloud-light" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
+                </span>
+                <span class="stars">
+                  <svg id="theme-star-1" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
+                  <svg id="theme-star-2" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
+                  <svg id="theme-star-3" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
+                  <svg id="theme-star-4" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="map-overlay-hint" id="mapOverlayHint">
+        <span>Click anywhere on the map to pin a new location</span>
+      </div>
+
+      <!-- Minimal Legend -->
+      <div class="map-legend">
+        <div class="legend-item"><span class="legend-color gem"></span> Hidden gem</div>
+        <div class="legend-item"><span class="legend-color eat"></span> Food & dining</div>
+        <div class="legend-item"><span class="legend-color han"></span> Work & hangout</div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- MODAL 1: Place Details & Community Reviews -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal modal-lg">
+      <button class="modal-close" id="closeDetailModal" aria-label="Close modal">&times;</button>
+      <div class="modal-body" id="detailModalBody">
+        <!-- Injected via JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Weather-aware trip planner -->
+  <div class="modal-overlay" id="tripPlannerModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeTripPlannerModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Plan a weather-aware trip</h2>
+          <p>Compare a few route choices, check the local forecast, then open live directions in Google Maps.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="tripOriginLabel">Starting point</label>
+          <div class="input-with-button">
+            <input type="text" id="tripOriginLabel" value="Universiti Malaya" placeholder="Place or starting point">
+            <button type="button" class="btn btn-secondary" id="btnUseCurrentLocation">Use my location</button>
+          </div>
+          <span class="field-hint">Default coordinates are the UM campus. You can also enter coordinates below.</span>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tripOriginLat">Start latitude</label>
+            <input type="number" step="0.00001" id="tripOriginLat" value="3.11890">
+          </div>
+          <div class="form-group">
+            <label for="tripOriginLng">Start longitude</label>
+            <input type="number" step="0.00001" id="tripOriginLng" value="101.66380">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tripDestination">Destination</label>
+            <select id="tripDestination"></select>
+          </div>
+          <div class="form-group">
+            <label for="tripPreference">Travel preference</label>
+            <select id="tripPreference">
+              <option value="transit">Public transport, with short walks</option>
+              <option value="walking">Walk</option>
+              <option value="fastest">Fastest road route (driving)</option>
+              <option value="avoid-walking">Minimize walking (driving directions)</option>
+            </select>
+          </div>
+        </div>
+        <label class="trip-shade-option">
+          <input type="checkbox" id="tripPreferShade">
+          <span>Prefer shaded or covered walking segments</span>
+        </label>
+        <p class="field-hint">Shade coverage is not mapped by SpotGem yet. The planner will flag weather concerns, but cannot verify which streets are shaded.</p>
+        <button type="button" class="btn btn-primary" id="btnBuildTripPlan">Check weather and route choices</button>
+        <div class="trip-result-card" id="tripPlannerResult" aria-live="polite">
+          Choose a destination to see the forecast and route options.
+        </div>
+        <p class="trip-attribution">Forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Route lines, current transit service, fares, and travel times are provided by Google Maps.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AI map guide grounded in SpotGem's saved catalog -->
+  <div class="modal-overlay" id="mapGuideModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeMapGuideModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Ask the SpotGem map guide</h2>
+          <p>Get suggestions using places and community notes saved in this project.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="mapGuideQuestion">What are you looking for?</label>
+          <textarea id="mapGuideQuestion" rows="3" placeholder="Try: Find an affordable place to study with Wi-Fi."></textarea>
+          <span class="field-hint">It does not search Google, TikTok, Reddit, or other live platforms. Use Plan a trip for route and weather links.</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnAskMapGuide">Get suggestions</button>
+        <div class="review-insights-card" id="mapGuideAnswer" style="display:none;" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Social Media Link Scanner & AI Verification (Track 7) -->
+  <div class="modal-overlay" id="aiModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeAiModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Social content verification</h2>
+          <p>Check basic public details when a platform exposes them, or paste an excerpt for an authenticity check.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="aiSourceUrl">Social link</label>
+          <div class="input-with-button">
+            <input type="text" id="aiSourceUrl" placeholder="Paste a public TikTok, Reddit, YouTube, or article URL" value="">
+            <button type="button" class="btn btn-secondary" id="btnScanLink">
+              Scan link
+            </button>
+          </div>
+          <span class="field-hint">This does not import Google Maps reviews/photos or TikTok comments. Reddit comments may appear if returned publicly. Private or blocked content cannot be read; you can paste text you have permission to share below.</span>
+        </div>
+
+        <!-- Scanned Content Preview -->
+        <div id="scannedLinkBadge" style="display: none;" class="scanned-badge">
+          <!-- Dynamically populated -->
+        </div>
+
+        <div class="form-group">
+          <label for="aiRawText">Public post details or review excerpts</label>
+          <textarea id="aiRawText" rows="4" placeholder="Scanned public details or review text will appear here..."></textarea>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-primary" id="btnRunAiAnalysis">Run authenticity analysis</button>
+          <button class="btn btn-secondary" id="btnRunAiExtract">Extract & pin location</button>
+        </div>
+
+        <!-- AI Result Box -->
+        <div class="ai-result-card" id="aiResultCard" style="display: none;">
+          <!-- Injected dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Add New Place -->
+  <div class="modal-overlay" id="addModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeAddModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>Catalog a new place</h2>
+          <p>Add a verified local gem, neighborhood eatery, or student study area.</p>
+        </div>
+      </div>
+      <form id="addPlaceForm" class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="newCategory">Category</label>
+            <select id="newCategory" required>
+              <option value="GEM">Hidden gem</option>
+              <option value="EAT">Food & dining</option>
+              <option value="HAN">Work & hangout</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="newName">Place name</label>
+            <input type="text" id="newName" placeholder="e.g. Attic Vinyl & Reading Loft" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newAddress">Address or district</label>
+          <input type="text" id="newAddress" placeholder="e.g. Jalan Sultan, Chinatown, Kuala Lumpur" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="newLat">Latitude</label>
+            <input type="number" step="0.0001" id="newLat" value="3.1415" required>
+          </div>
+          <div class="form-group">
+            <label for="newLng">Longitude</label>
+            <input type="number" step="0.0001" id="newLng" value="101.6980" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="newDesc">Observations & character</label>
+          <textarea id="newDesc" rows="3" placeholder="Describe the physical space, noise levels, and what makes it noteworthy..." required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="newImageUrl">Photograph reference URL (optional)</label>
+          <input type="url" id="newImageUrl" placeholder="https://images.unsplash.com/...">
+        </div>
+
+        <!-- Dynamic Category Specific Inputs -->
+        <div id="categorySpecificFields" class="category-box">
+          <!-- Dynamically switched in JS -->
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelAddBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="savePlaceBtn">Save to directory</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Exception & Java Rubric Tester -->
+  <div class="modal-overlay" id="exceptionModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeExceptionModal" aria-label="Close modal">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>System exception verification</h2>
+          <p>Triggers backend error conditions to demonstrate custom Java exception handling.</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="exception-grid">
+          <button class="test-btn" data-type="invalid_rating">
+            <span class="test-title">InvalidRatingException</span>
+            <span class="test-desc">Submit rating 6.5 (bounds: 1.0 &ndash; 5.0)</span>
+          </button>
+          <button class="test-btn" data-type="duplicate">
+            <span class="test-title">DuplicatePlaceException</span>
+            <span class="test-desc">Add record with duplicate ID 'GEM-001'</span>
+          </button>
+          <button class="test-btn" data-type="not_found">
+            <span class="test-title">PlaceNotFoundException</span>
+            <span class="test-desc">Query nonexistent identifier 'FAKE-999'</span>
+          </button>
+          <button class="test-btn" data-type="empty_review">
+            <span class="test-title">EmptyReviewException</span>
+            <span class="test-desc">Submit review with blank author and comment</span>
+          </button>
+          <button class="test-btn" data-type="ai_service">
+            <span class="test-title">AIServiceException</span>
+            <span class="test-desc">Simulate AIHelper connection error &amp; fallback</span>
+          </button>
+          <button class="test-btn" data-type="generate_report">
+            <span class="test-title">ReportGenerator</span>
+            <span class="test-desc">Generate report &amp; save to reports/ folder</span>
+          </button>
+        </div>
+
+        <div class="terminal-card">
+          <div class="terminal-header">
+            <span class="term-status-dot"></span>
+            <span class="term-title">Backend response payload</span>
+          </div>
+          <pre id="terminalOutput" class="terminal-body">// Select an error condition above to verify exception dispatch...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- App JS -->
+  <script src="app.js"></script>
+</body>
+</html>
+
