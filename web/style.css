@@ -1305,3 +1305,16 @@ input:focus, textarea:focus, select:focus {
   .trip-route-links a { flex: 1 1 100%; justify-content: center; }
 }
 
+
+/* Keep the floating chrome translucent over the map. */
+.app-header,
+.sidebar {
+  background-color: rgb(255 255 255 / 50%);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+body.dark-mode .app-header,
+body.dark-mode .sidebar {
+  background-color: rgb(0 0 0 / 50%);
+}
