@@ -142,7 +142,7 @@ public class LinkImportService {
     // ------------------------------------------------------------------
 
     private void importReddit(String url, ImportResult r) {
-        String canonical = url.split("\\?")[0];
+        String canonical = stripQueryString(url);
         boolean wasShareLink = SocialMediaFetcherService.hasRedditShareCode(canonical);
 
         if (wasShareLink) {
@@ -150,7 +150,7 @@ public class LinkImportService {
             // page HTML genuinely ties a /comments/ permalink to this share code.
             String resolved = resolveRedirects(url, 5);
             if (SocialMediaFetcherService.isCanonicalRedditPostUrl(resolved)) {
-                canonical = resolved.split("\\?")[0];
+                canonical = stripQueryString(resolved);
             } else {
                 String recovered = recoverCanonicalFromLandingPage(resolved, canonical);
                 if (recovered == null) {
@@ -270,9 +270,17 @@ public class LinkImportService {
         if (candidate == null || candidate.isEmpty()) return null;
         if (candidate.startsWith("/")) candidate = "https://www.reddit.com" + candidate;
         if (!candidate.contains("reddit.com") || !candidate.contains("/comments/")) return null;
-        String clean = candidate.split("\\?")[0];
+        String clean = stripQueryString(candidate);
         if (clean.endsWith("/")) clean = clean.substring(0, clean.length() - 1);
         return clean;
+    }
+
+    /** Removes URL query parameters using plain String methods (no regex). */
+    private static String stripQueryString(String value) {
+        if (value == null) return "";
+        int queryIndex = value.indexOf('?');
+        if (queryIndex == -1) return value;
+        return value.substring(0, queryIndex);
     }
 
     // ------------------------------------------------------------------
