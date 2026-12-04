@@ -1,3 +1,0 @@
-# SpotGem Configuration Template
-# Copy this file to config.txt and insert your ILMU API key:
-ILMU_API_KEY=YOUR_ILMU_API_KEY_HERE

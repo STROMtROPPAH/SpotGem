@@ -32,8 +32,6 @@ public class SpotGemServer {
     private final AiHypeAnalyzerService aiService;
     private final ReportGenerator reportGenerator;
     private final WeatherService weatherService;
-    private final services.LinkImportService linkImportService;
-    private final services.AiChatService chatService;
     private final String webDir;
     private HttpServer server;
 
@@ -49,8 +47,6 @@ public class SpotGemServer {
         this.aiService = aiService;
         this.reportGenerator = reportGenerator;
         this.weatherService = weatherService;
-        this.linkImportService = new services.LinkImportService();
-        this.chatService = new services.AiChatService();
         this.webDir = webDir;
     }
 
@@ -69,8 +65,6 @@ public class SpotGemServer {
         server.createContext("/api/ai/review-insights", new AiReviewInsightsApiHandler());
         server.createContext("/api/ai/extract", new AiExtractApiHandler());
         server.createContext("/api/social/scan-link", new SocialScanApiHandler());
-        server.createContext("/api/import/pin", new ImportPinApiHandler());
-        server.createContext("/api/ai/chat", new AiChatApiHandler());
         server.createContext("/api/stats", new StatsApiHandler());
         server.createContext("/api/weather", new WeatherApiHandler());
         server.createContext("/api/report", new ReportApiHandler());
@@ -115,16 +109,23 @@ public class SpotGemServer {
 
     private static String extractParam(String query, String key) {
         if (query == null || query.isEmpty()) return null;
-        String[] pairs = query.split("&");
-        for (int i = 0; i < pairs.length; i++) {
-            String[] kv = pairs[i].split("=");
-            if (kv.length >= 1 && kv[0].equalsIgnoreCase(key)) {
+        int pairStart = 0;
+        while (pairStart <= query.length()) {
+            int pairEnd = query.indexOf('&', pairStart);
+            if (pairEnd == -1) pairEnd = query.length();
+            String pair = query.substring(pairStart, pairEnd);
+            int equalsAt = pair.indexOf('=');
+            String pairKey = equalsAt == -1 ? pair : pair.substring(0, equalsAt);
+            if (pairKey.equalsIgnoreCase(key)) {
                 try {
-                    return kv.length >= 2 ? URLDecoder.decode(kv[1], StandardCharsets.UTF_8.name()) : "";
+                    String value = equalsAt == -1 ? "" : pair.substring(equalsAt + 1);
+                    return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
                 } catch (UnsupportedEncodingException e) {
                     return "";
                 }
             }
+            if (pairEnd == query.length()) break;
+            pairStart = pairEnd + 1;
         }
         return null;
     }
@@ -588,86 +589,6 @@ public class SpotGemServer {
             } else {
                 sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
             }
-        }
-    }
-
-    private class ImportPinApiHandler implements HttpHandler {
-        @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-                sendJsonResponse(exchange, 405, "{\"success\":false,\"errorMessage\":\"Method not allowed\"}");
-                return;
-            }
-            String body = readBody(exchange);
-            String url = extractJsonString(body, "url");
-
-            services.LinkImportService.ImportResult imported = linkImportService.importLink(url);
-
-            // Without reliable coordinates we never create a pin; the metadata is
-            // still returned so the user can extract & pin manually with review.
-            if (!imported.success || !imported.hasReliableCoords) {
-                sendJsonResponse(exchange, 200, imported.toJson());
-                return;
-            }
-
-            try {
-                String newId = placeManager.generateNextId("GEM");
-                Place pin = new HiddenGemPlace(newId,
-                        imported.title.isEmpty() ? "Imported link place" : imported.title,
-                        imported.description.isEmpty() ? imported.attribution : imported.description,
-                        imported.latitude, imported.longitude,
-                        0.0, 0,
-                        imported.description.isEmpty() ? imported.title : imported.description,
-                        java.time.LocalDate.now().toString(),
-                        imported.thumbnailUrl,
-                        "Link import", 5,
-                        "Imported from " + imported.platform);
-                placeManager.addPlace(pin);
-
-                // Keep the original URL and attribution as a community note.
-                String attributionNote = "Imported from " + imported.platform + " (" + imported.provider + "). "
-                        + (imported.attribution.isEmpty() ? "Source: " + imported.canonicalUrl : imported.attribution);
-                Review importReview = new Review(
-                        reviewManager.generateNextId(), newId, "Link import (" + imported.platform + ")",
-                        0.0, attributionNote, java.time.LocalDate.now().toString(),
-                        imported.platform, imported.canonicalUrl, false);
-                reviewManager.addReview(importReview);
-
-                StringBuilder sb = new StringBuilder(imported.toJson());
-                // Strip the trailing brace and append the pin info.
-                int lastBrace = sb.lastIndexOf("}");
-                String pinInfo = ",\"pinCreated\":true,\"pinId\":\"" + newId + "\""
-                        + ",\"coordinateSource\":\"" + imported.coordinateSource.replace("\"", "") + "\"}";
-                sendJsonResponse(exchange, 200, sb.substring(0, lastBrace) + pinInfo);
-            } catch (Exception e) {
-                // Pin creation failed (duplicate/capacity/invalid) - still return metadata.
-                String msg = imported.toJson();
-                int lastBrace = msg.lastIndexOf("}");
-                String errInfo = ",\"pinCreated\":false,\"pinError\":\"" + e.getMessage().replace("\"", "") + "\"}";
-                sendJsonResponse(exchange, 200, msg.substring(0, lastBrace) + errInfo);
-            }
-        }
-    }
-
-    private class AiChatApiHandler implements HttpHandler {
-        @Override
-        public void handle(HttpExchange exchange) throws IOException {
-            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-                sendJsonResponse(exchange, 405, "{\"success\":false,\"errorMessage\":\"Method not allowed\"}");
-                return;
-            }
-            String body = readBody(exchange);
-            String question = extractJsonString(body, "question");
-            String importedContext = extractJsonString(body, "importedContext");
-
-            Place[] places = placeManager.getAllPlaces();
-            int placeCount = placeManager.getPlaceCount();
-            Review[] reviews = reviewManager.getAllReviews();
-            int reviewCount = reviewManager.getReviewCount();
-
-            services.AiChatService.ChatResult chat = chatService.answerQuestion(
-                    question, places, placeCount, reviews, reviewCount, importedContext);
-            sendJsonResponse(exchange, 200, chat.toJson());
         }
     }
 
