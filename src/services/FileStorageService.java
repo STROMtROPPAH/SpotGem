@@ -64,7 +64,7 @@ public class FileStorageService {
                     continue;
                 }
 
-                String[] parts = line.split("\\|");
+                String[] parts = splitFields(line);
                 if (parts.length < 12) {
                     throw new InvalidDataFormatException("Corrupted line: insufficient fields", line, lineNumber);
                 }
@@ -154,7 +154,7 @@ public class FileStorageService {
                     continue;
                 }
 
-                String[] parts = line.split("\\|");
+                String[] parts = splitFields(line);
                 if (parts.length < 9) {
                     throw new InvalidDataFormatException("Corrupted review record", line, lineNumber);
                 }
@@ -208,7 +208,7 @@ public class FileStorageService {
                     continue;
                 }
 
-                String[] parts = line.split("\\|");
+                String[] parts = splitFields(line);
                 if (parts.length < 7) {
                     throw new InvalidDataFormatException("Corrupted user record", line, lineNumber);
                 }
@@ -235,6 +235,26 @@ public class FileStorageService {
                 }
             }
         }
+    }
+
+    /** Splits a pipe-delimited record without regular expressions and keeps empty fields. */
+    private String[] splitFields(String line) {
+        int fieldCount = 1;
+        for (int i = 0; i < line.length(); i++) {
+            if (line.charAt(i) == '|') fieldCount++;
+        }
+
+        String[] fields = new String[fieldCount];
+        int fieldIndex = 0;
+        int fieldStart = 0;
+        for (int i = 0; i < line.length(); i++) {
+            if (line.charAt(i) == '|') {
+                fields[fieldIndex++] = line.substring(fieldStart, i);
+                fieldStart = i + 1;
+            }
+        }
+        fields[fieldIndex] = line.substring(fieldStart);
+        return fields;
     }
 
     private void createDefaultUsersFile() throws IOException {

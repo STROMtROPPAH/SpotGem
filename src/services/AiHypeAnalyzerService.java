@@ -162,9 +162,11 @@ public class AiHypeAnalyzerService {
         res.engineUsed = "ILMU AI (Live)";
         res.realScannedContent = scannedNotes;
 
-        String[] lines = reply.split("\n");
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i].trim();
+        int lineStart = 0;
+        while (lineStart <= reply.length()) {
+            int lineEnd = reply.indexOf('\n', lineStart);
+            if (lineEnd == -1) lineEnd = reply.length();
+            String line = reply.substring(lineStart, lineEnd).trim();
             if (line.startsWith("HYPE_INDEX:")) {
                 try {
                     res.hypeIndex = Double.parseDouble(line.substring("HYPE_INDEX:".length()).trim());
@@ -182,6 +184,8 @@ public class AiHypeAnalyzerService {
             } else if (line.startsWith("ACTION:")) {
                 res.recommendedAction = line.substring("ACTION:".length()).trim();
             }
+            if (lineEnd == reply.length()) break;
+            lineStart = lineEnd + 1;
         }
 
         res.isHypeFlagged = res.hypeIndex >= 60;
@@ -559,8 +563,9 @@ public class AiHypeAnalyzerService {
         else if (lower.contains("um") || lower.contains("universiti malaya")) locationGuess = "Universiti Malaya Campus Area";
         else if (lower.contains("pj") || lower.contains("petaling jaya")) locationGuess = "Petaling Jaya";
 
-        String[] lines = rawText.split("\n");
-        String name = (lines.length > 0 && lines[0].trim().length() > 3) ? lines[0].trim() : "Discovered Spot";
+        int firstLineEnd = rawText.indexOf('\n');
+        String firstLine = firstLineEnd == -1 ? rawText : rawText.substring(0, firstLineEnd);
+        String name = firstLine.trim().length() > 3 ? firstLine.trim() : "Discovered Spot";
         if (name.length() > 40) name = name.substring(0, 40) + "...";
 
         return "{"

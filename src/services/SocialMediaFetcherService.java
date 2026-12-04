@@ -69,7 +69,6 @@ public class SocialMediaFetcherService {
             inputUrl = "https://" + inputUrl;
         }
 
-        String originalUrl = inputUrl;
         try {
             // Step 1: Follow HTTP redirects to get final destination URL
             String resolved = resolveRedirects(inputUrl, 6);
@@ -80,9 +79,7 @@ public class SocialMediaFetcherService {
                 fetchTikTokRealData(resolved, result);
             } else if (resolved.contains("reddit.com")) {
                 result.platform = "Reddit";
-                // Keep the original share URL: a redirect may erase its /s/<code>.
-                String redditUrl = hasRedditShareCode(originalUrl) ? originalUrl : resolved;
-                fetchRedditRealData(redditUrl, result);
+                fetchRedditRealData(resolved, result);
             } else {
                 result.platform = "Web Link";
                 fetchGenericWebData(resolved, result);
@@ -91,7 +88,7 @@ public class SocialMediaFetcherService {
             boolean hasPublicDetails = !result.title.isEmpty() || !result.captionAndContent.isEmpty() || result.commentCount > 0;
             if (hasPublicDetails) {
                 result.success = true;
-            } else if (result.errorMessage.isEmpty()) {
+            } else {
                 result.errorMessage = "No public post details were available. Paste review text you have permission to share.";
             }
         } catch (Exception e) {
@@ -184,26 +181,12 @@ public class SocialMediaFetcherService {
      * Attempts to read a public Reddit post and returned comments using its JSON view.
      */
     private void fetchRedditRealData(String redditUrl, ScrapedPostData data) {
-        String cleanUrl = redditUrl.split("\\?")[0];
-
-        // A share link (reddit.com/r/<sub>/s/<code>) redirects to the subreddit page,
-        // never straight to the post. We must not treat that landing page as post
-        // details or append ".json" to it. Try to recover the canonical post URL.
-        if (!isCanonicalRedditPostUrl(cleanUrl)) {
-            String canonical = findCanonicalPostUrl(cleanUrl);
-            if (canonical == null || canonical.isEmpty()) {
-                data.errorMessage = redditShareFallbackNotice();
-                return;
-            }
-            cleanUrl = canonical;
-        }
-
+        int queryStart = redditUrl.indexOf('?');
+        String cleanUrl = queryStart == -1 ? redditUrl : redditUrl.substring(0, queryStart);
         if (!cleanUrl.endsWith(".json")) {
             if (cleanUrl.endsWith("/")) cleanUrl = cleanUrl.substring(0, cleanUrl.length() - 1);
             cleanUrl = cleanUrl + ".json";
         }
-
-        boolean wasShareLink = hasRedditShareCode(redditUrl);
 
         try {
             String json = fetchHttpText(cleanUrl);
@@ -237,124 +220,7 @@ public class SocialMediaFetcherService {
             }
         } catch (Exception e) {
             System.err.println("Reddit parse error: " + e.getMessage());
-            // Reddit often blocks or rate-limits the JSON endpoint. If we got here via
-            // a share link, say so explicitly instead of the generic "no details" line.
-            if (wasShareLink && data.errorMessage.isEmpty()) {
-                data.errorMessage = redditShareFallbackNotice()
-                        + " (Reddit also blocked or limited the public JSON view: " + e.getMessage() + ")";
-            }
         }
-    }
-
-    /**
-     * True when the URL points at an individual post, e.g.
-     * reddit.com/r/<sub>/comments/<id>/<slug> (old.reddit.com also accepted).
-     * A bare subreddit page (reddit.com/r/<sub>) or a share link (/s/<code>) is not a post.
-     */
-    public static boolean isCanonicalRedditPostUrl(String url) {
-        if (url == null) return false;
-        String lower = url.toLowerCase();
-        int commentsIdx = lower.indexOf("/comments/");
-        if (commentsIdx == -1) return false;
-        // "/comments/" must be followed by a post id and at least a slash,
-        // so an ordinary subreddit listing that merely mentions it never matches.
-        String after = lower.substring(commentsIdx + "/comments/".length());
-        if (after.isEmpty()) return false;
-        int nextSlash = after.indexOf('/');
-        return nextSlash != -1;
-    }
-
-    /** Recognizes a Reddit /s/<share-code> URL without relying on regex. */
-    public static boolean hasRedditShareCode(String url) {
-        if (url == null) return false;
-        int shareIdx = url.toLowerCase().indexOf("/s/");
-        return shareIdx != -1 && shareIdx + 3 < url.length();
-    }
-
-    /** Plain, actionable fallback used when Reddit does not expose a post permalink. */
-    public static String redditShareFallbackNotice() {
-        return "This is a Reddit share link and Reddit did not expose the canonical post publicly. "
-                + "Open the share link in a browser, copy the full reddit.com/r/.../comments/... post URL "
-                + "(or paste a text excerpt you have permission to share), and scan that instead.";
-    }
-
-    /** Public wrappers so other services reuse the same parsing logic (no regex/collections). */
-    public static String extractJsonFieldPublic(String json, String key) {
-        return extractJsonField(json, key);
-    }
-
-    public static String extractMetaTagPublic(String html, String attributeMatch) {
-        return extractMetaTag(html, attributeMatch);
-    }
-
-    /**
-     * Share links redirect to the subreddit landing page, so we fetch that public
-     * page and look for the share code appearing next to a post permalink
-     * (for example inside embedded page data). A permalink is accepted only when
-     * the share code sits close to it, so a generic subreddit listing with many
-     * unrelated posts can never be mistaken for the linked post.
-     * Returns null when no canonical post link is exposed (never guesses one).
-     */
-    private String findCanonicalPostUrl(String subredditUrl) {
-        try {
-            String html = fetchHttpText(subredditUrl);
-            if (html == null || html.isEmpty()) return null;
-
-            int codeIdx = subredditUrl.lastIndexOf("/s/");
-            if (codeIdx == -1) return null;
-            String shareCode = subredditUrl.substring(codeIdx + 3);
-            if (shareCode.isEmpty()) return null;
-
-            int searchFrom = 0;
-            while (true) {
-                int codePos = html.indexOf(shareCode, searchFrom);
-                if (codePos == -1) break;
-                searchFrom = codePos + shareCode.length();
-
-                // Check a window around the share code for a post permalink.
-                int windowStart = codePos - 2000;
-                if (windowStart < 0) windowStart = 0;
-                int windowEnd = codePos + shareCode.length() + 2000;
-                if (windowEnd > html.length()) windowEnd = html.length();
-                String window = html.substring(windowStart, windowEnd);
-
-                int linkIdx = window.indexOf("/comments/");
-                if (linkIdx == -1) continue;
-
-                int quoteBefore = window.lastIndexOf('\"', linkIdx);
-                int quoteAfter = window.indexOf('\"', linkIdx);
-                if (quoteBefore != -1 && quoteAfter > quoteBefore) {
-                    String candidate = window.substring(quoteBefore + 1, quoteAfter);
-                    String full = normalizeRedditPostUrl(candidate);
-                    if (full != null) return full;
-                }
-            }
-        } catch (Exception ignored) {
-            // Reddit may block the landing page entirely; fall through to null.
-        }
-        return null;
-    }
-
-    /**
-     * Turns a raw permalink found in HTML into an absolute canonical post URL.
-     */
-    private static String normalizeRedditPostUrl(String candidate) {
-        if (candidate == null || candidate.isEmpty()) return null;
-        if (candidate.startsWith("/")) {
-            candidate = "https://www.reddit.com" + candidate;
-        }
-        if (!candidate.contains("/comments/")) return null;
-        try {
-            String host = URI.create(candidate).getHost();
-            if (host == null) return null;
-            host = host.toLowerCase();
-            if (!host.equals("reddit.com") && !host.endsWith(".reddit.com")) return null;
-        } catch (Exception e) {
-            return null;
-        }
-        String cleanUrl = candidate.split("\\?")[0];
-        if (cleanUrl.endsWith("/")) cleanUrl = cleanUrl.substring(0, cleanUrl.length() - 1);
-        return cleanUrl;
     }
 
     /**

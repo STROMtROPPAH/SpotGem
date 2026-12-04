@@ -1,16 +1,3 @@
 # SpotGem Configuration Template
-# Copy this file to data/config.txt and fill in your own keys.
-# NEVER commit data/config.txt - it holds live secrets. Only this template is committed.
-#
-# ILMU AI (required for live AI features; offline fallback works without it):
+# Copy this file to config.txt and insert your ILMU API key:
 ILMU_API_KEY=YOUR_ILMU_API_KEY_HERE
-#
-# Google Places API (OPTIONAL - only needed for Google Maps link import).
-# Get your own key at https://console.cloud.google.com/ with billing enabled.
-# Without a key, SpotGem explicitly does NOT provide Google reviews/photos.
-GOOGLE_PLACES_API_KEY=YOUR_GOOGLE_PLACES_API_KEY_HERE
-#
-# Keys can also be supplied via environment variables instead of this file:
-#   set ILMU_API_KEY=...        (Windows)
-#   set GOOGLE_PLACES_API_KEY=... (Windows)
-
