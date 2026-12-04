@@ -20,6 +20,7 @@ let dioramaCam = { ...DEFAULT_CAM };
 
 // On DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
+  document.body.classList.toggle('dark-mode', localStorage.getItem('spotgem-dark-mode') === 'true');
   initMap();
   initDiorama3D();
   bindEvents();
@@ -33,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // -------------------------------------------------------------
 function initMap() {
   // Center on Kuala Lumpur / Petaling Jaya (UM Area)
-  map = L.map('map').setView([3.1390, 101.6869], 13);
+  map = L.map('map', { zoomControl: false }).setView([3.1390, 101.6869], 13);
 
   // Official OpenStreetMap tile layer (100% free forever, no API key needed, no watermarks)
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -1008,6 +1009,42 @@ function haversineKm(lat1, lon1, lat2, lon2) {
 // 9. Event Bindings
 // -------------------------------------------------------------
 function bindEvents() {
+  const mapControls = document.getElementById('mapControls');
+  const mapControlsToggle = document.getElementById('mapControlsToggle');
+  const mapControlsMenu = document.getElementById('mapControlsMenu');
+  const darkModeToggle = document.getElementById('darkModeToggle');
+
+  if (mapControls && mapControlsToggle && mapControlsMenu) {
+    mapControlsToggle.addEventListener('click', () => {
+      mapControlsMenu.hidden = !mapControlsMenu.hidden;
+      mapControlsToggle.setAttribute('aria-expanded', String(!mapControlsMenu.hidden));
+    });
+    document.addEventListener('click', (event) => {
+      if (!mapControls.contains(event.target)) {
+        mapControlsMenu.hidden = true;
+        mapControlsToggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !mapControlsMenu.hidden) {
+        mapControlsMenu.hidden = true;
+        mapControlsToggle.setAttribute('aria-expanded', 'false');
+        mapControlsToggle.focus();
+      }
+    });
+  }
+
+  document.getElementById('mapZoomIn').addEventListener('click', () => map.zoomIn());
+  document.getElementById('mapZoomOut').addEventListener('click', () => map.zoomOut());
+
+  if (darkModeToggle) {
+    darkModeToggle.checked = document.body.classList.contains('dark-mode');
+    darkModeToggle.addEventListener('change', () => {
+      document.body.classList.toggle('dark-mode', darkModeToggle.checked);
+      localStorage.setItem('spotgem-dark-mode', String(darkModeToggle.checked));
+    });
+  }
+
   // Category Pills
   document.querySelectorAll('.pill').forEach(pill => {
     pill.addEventListener('click', () => {
