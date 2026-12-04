@@ -91,17 +91,20 @@ body {
 }
 
 /* -------------------------------------------------------------
-   1. Header (Quiet Chrome, 56px height)
+   1. Header — floating over the map, separate from the sidebar
    ------------------------------------------------------------- */
 .app-header {
+  position: absolute;
+  top: 12px;
+  left: 396px;
+  right: 16px;
   height: 56px;
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-hairline);
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-6);
-  z-index: 1000;
+  gap: 12px;
+  z-index: 1300;
 }
 
 .header-left {
@@ -756,7 +759,7 @@ body.dark-mode .sidebar {
 /* Compact map menu: accessible zoom controls and a saved dark-mode switch. */
 .map-controls {
   position: absolute;
-  top: 96px;
+  top: 92px;
   right: 16px;
   z-index: 1200;
   font-family: inherit;
@@ -1364,7 +1367,7 @@ body.dark-mode .badge-han { background: #133d31; color: #a7f3d0; }
 .blur-bar .btn-primary:hover { background: #1e293b; }
 .blur-bar .btn-ghost { color: var(--text-secondary); border-color: var(--border-hairline); }
 body.dark-mode .blur-bar { background: rgb(0 0 0 / 50%); border-color: rgb(0 0 0 / 50%); }
-body.dark-mode .header-metrics { background: #000; border-color: rgb(255 255 255 / 16%); }
+body.dark-mode .header-metrics { background: rgb(0 0 0 / 35%); border-color: rgb(255 255 255 / 16%); }
 body.dark-mode .blur-bar .btn-secondary,
 body.dark-mode .blur-bar .btn-ghost { background: rgb(255 255 255 / 7%); border-color: rgb(255 255 255 / 20%); color: var(--text-primary); }
 body.dark-mode .blur-bar .btn-secondary:hover,
@@ -1373,5 +1376,18 @@ body.dark-mode .blur-bar .btn-primary { background: #e8f1e9; color: #111827; }
 body.dark-mode .blur-bar .btn-primary:hover { background: #d2e3d5; }
 
 @media (min-width: 1200px) {
-  body.sidebar-collapsed .app-header { left: 42px; }
+  body.sidebar-collapsed .app-header { left: 44px; }
 }
+
+@media (max-width: 1400px) {
+  .header-left,
+  .header-metrics { display: none; }
+  .header-actions { flex: 1; justify-content: flex-end; gap: 4px; }
+  .app-header .btn { padding: 0 8px; font-size: 11px; }
+}
+@media (max-width: 760px) {
+  .app-header { height: auto; min-height: 56px; flex-wrap: wrap; padding: 8px; }
+  .header-left { display: none; }
+  .header-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
+
