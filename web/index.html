@@ -121,6 +121,26 @@
     <main class="map-wrapper mode-3d-diorama" id="mapWrapper">
       <div id="map"></div>
 
+      <div class="map-controls" id="mapControls">
+        <button class="map-controls-trigger" id="mapControlsToggle" type="button"
+                aria-expanded="false" aria-controls="mapControlsMenu">
+          <span>Map controls</span>
+          <span aria-hidden="true">⌄</span>
+        </button>
+        <div class="map-controls-menu" id="mapControlsMenu" hidden>
+          <button class="map-control-action" id="mapZoomIn" type="button"><span>Zoom in</span><kbd>+</kbd></button>
+          <button class="map-control-action" id="mapZoomOut" type="button"><span>Zoom out</span><kbd>−</kbd></button>
+          <div class="map-control-divider"></div>
+          <div class="map-theme-toggle">
+            <span>Dark mode</span>
+            <label class="spotgem-theme-switch" aria-label="Dark mode">
+              <input id="darkModeToggle" type="checkbox" role="switch" aria-label="Dark mode">
+              <span class="theme-slider" aria-hidden="true"><span class="theme-indicator"></span></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
       <!-- 3D Architectural Kuala Lumpur Diorama Map (Figma Design) -->
       <div id="diorama3DView" class="diorama-viewport" aria-label="3D Architectural Kuala Lumpur Map">
         <div class="diorama-scene" id="dioramaScene">
