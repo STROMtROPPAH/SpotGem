@@ -30,7 +30,20 @@ import java.net.URI;
  * 6. Single AI Helper class (AIHelper.ask(prompt)) with live ILMU API & offline fallback
  */
 public class Main {
-    private static final int PORT = Integer.getInteger("spotgem.port", 8080);
+    private static final int PORT = resolvePort();
+
+    private static int resolvePort() {
+        String environmentPort = System.getenv("PORT");
+        if (environmentPort != null && !environmentPort.trim().isEmpty()) {
+            try {
+                int port = Integer.parseInt(environmentPort.trim());
+                if (port > 0 && port <= 65535) return port;
+            } catch (NumberFormatException ignored) {
+                System.err.println("[Config] Ignoring invalid PORT environment value.");
+            }
+        }
+        return Integer.getInteger("spotgem.port", 8080);
+    }
 
     public static void main(String[] args) {
         System.out.println("==================================================================");
