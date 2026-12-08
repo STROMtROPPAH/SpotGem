@@ -800,6 +800,14 @@ function toggleAiChatDrawer() {
   }
 }
 
+function cleanChatFormatting(text) {
+  return String(text || '')
+    .replace(/(^|\n)[ \t]*\*{3,}[ \t]*(?=\n|$)/g, '$1')
+    .replace(/(^|\n)[ \t]*\*+[ \t]+/g, '$1• ')
+    .replace(/\*{1,3}([^*\n]+)\*{1,3}/g, '$1')
+    .replace(/(^|\n)[ \t]*#{1,6}[ \t]+/g, '$1');
+}
+
 function appendChatMessage(role, text, engine, errorMessage) {
   const container = document.getElementById('aiChatMessages');
   if (!container) return;
@@ -807,7 +815,7 @@ function appendChatMessage(role, text, engine, errorMessage) {
   wrap.className = `chat-msg chat-msg-${role}`;
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
-  bubble.textContent = text;
+  bubble.textContent = cleanChatFormatting(text);
   if (engine) {
     const engineLine = document.createElement('span');
     engineLine.className = 'chat-engine';
