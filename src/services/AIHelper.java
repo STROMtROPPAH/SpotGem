@@ -33,6 +33,15 @@ public class AIHelper {
      * Looks in data/config.txt first, then root config.txt.
      */
     public static String getApiKey() {
+        // Hosted services should provide secrets through an environment variable.
+        String environmentKey = System.getenv("ILMU_API_KEY");
+        if (environmentKey != null) {
+            environmentKey = environmentKey.trim();
+            if (!environmentKey.isEmpty() && !environmentKey.startsWith("YOUR_")) {
+                return environmentKey;
+            }
+        }
+
         File[] candidateFiles = new File[] {
             new File(CONFIG_FILE_PATH),
             new File("config.txt"),
