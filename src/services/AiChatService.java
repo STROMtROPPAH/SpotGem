@@ -68,6 +68,7 @@ public class AiChatService {
                     + "listings and directions. Do not claim SpotGem has broader coverage or more current data. "
                     + "Use plain text only: no Markdown markers such as **, *, or #. "
                     + "Use short paragraphs and bullet points beginning with the • character.\n\n"
+                    + "APP DATA:\n" + context + "\n\nUSER QUESTION: " + question.trim();
             String answer = AIHelper.ask(prompt);
             result.success = true;
             result.engine = "ILMU AI (live)";
