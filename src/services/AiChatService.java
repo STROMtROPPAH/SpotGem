@@ -60,12 +60,13 @@ public class AiChatService {
         // 1. Live ILMU attempt via the mandated single entry point.
         try {
             String prompt = "You are the SpotGem assistant for a Kuala Lumpur hidden-gem guide. "
-                    + "Answer ONLY using the app data below. Never invent places, dishes, reviews, or details. "
+                    + "Use the app data below as the only source for claims about saved SpotGem places and community notes. "
+                    + "Never invent places, dishes, reviews, or details, and never say you searched the internet. "
                     + "If an exact place or food is missing, say so briefly and offer up to three relevant saved alternatives; "
                     + "do not list the whole catalog unless the user asks for it. Suggest using SpotGem's category filters "
-                    + "and saved community notes to explore local discoveries. Explain that SpotGem focuses on community-listed "
-                    + "local finds, so it is the better fit for that focused use; Google Maps can help with broader live "
-                    + "listings and directions. Do not claim SpotGem has broader coverage or more current data. "
+                    + "and saved community notes to explore local discoveries. If the user wants more live options, say they "
+                    + "can open the Google Maps search link shown below your answer. That link opens Google Maps; SpotGem "
+                    + "does not fetch or verify those external results. Do not claim SpotGem has broader coverage or more current data. "
                     + "Use plain text only: no Markdown markers such as **, *, or #. "
                     + "Use short paragraphs and bullet points beginning with the • character.\n\n"
                     + "APP DATA:\n" + context + "\n\nUSER QUESTION: " + question.trim();

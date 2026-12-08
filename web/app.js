@@ -808,7 +808,17 @@ function cleanChatFormatting(text) {
     .replace(/(^|\n)[ \t]*#{1,6}[ \t]+/g, '$1');
 }
 
-function appendChatMessage(role, text, engine, errorMessage) {
+function needsExternalPlaceSearch(question, answer) {
+  const q = String(question || '').toLowerCase();
+  const a = String(answer || '').toLowerCase();
+  const placeIntent = ['where', 'find', 'search', 'recommend', 'suggest', 'near', 'food', 'cafe', 'café', 'restaurant', 'makan', 'eat', 'place', 'spot', 'nasi ']
+    .some(term => q.includes(term));
+  const missingFromCatalog = ['not listed', 'not in the saved', 'could not find', "couldn't find", 'cannot find', 'no matching place', 'does not contain']
+    .some(term => a.includes(term));
+  return placeIntent || missingFromCatalog;
+}
+
+function appendChatMessage(role, text, engine, errorMessage, searchQuestion) {
   const container = document.getElementById('aiChatMessages');
   if (!container) return;
   const wrap = document.createElement('div');
@@ -816,6 +826,15 @@ function appendChatMessage(role, text, engine, errorMessage) {
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble';
   bubble.textContent = cleanChatFormatting(text);
+  if (role === 'bot' && searchQuestion && needsExternalPlaceSearch(searchQuestion, text)) {
+    const searchLink = document.createElement('a');
+    searchLink.className = 'chat-external-search';
+    searchLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchQuestion)}`;
+    searchLink.target = '_blank';
+    searchLink.rel = 'noopener noreferrer';
+    searchLink.textContent = 'Search Google Maps for live listings ↗';
+    bubble.appendChild(searchLink);
+  }
   if (engine) {
     const engineLine = document.createElement('span');
     engineLine.className = 'chat-engine';
@@ -872,7 +891,7 @@ async function sendAiChatMessage() {
     const data = await res.json();
     if (typingBubble) typingBubble.remove();
     if (data.success) {
-      appendChatMessage('bot', data.answer, `Engine: ${data.engine}`, data.errorMessage);
+      appendChatMessage('bot', data.answer, `Engine: ${data.engine}`, data.errorMessage, question);
       const engineLabel = document.getElementById('aiChatEngine');
       if (engineLabel) engineLabel.textContent = data.engine;
     } else {
