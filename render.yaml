@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: spotgem-java-api
+    runtime: docker
+    plan: free
+    branch: codex/render-java-backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/stats
+    envVars:
+      - key: ILMU_API_KEY
+        sync: false
