@@ -23,7 +23,7 @@ SpotGem empowers the local community to:
 
 The planner uses a straight-line distance as a rough reference; Google Maps supplies route geometry and current route options. SpotGem cannot independently verify a free bus fare, transit availability, fare, or travel time. It opens walking, transit, and driving options so the user can compare them. SpotGem has no verified shade-coverage dataset, so it flags weather concerns and can link to a covered-walkway search, but cannot guarantee a shaded path. Forecasts are provided by Open-Meteo and may be unavailable without an internet connection.
 
-The map guide uses only the SpotGem catalog and saved community notes. It is not a general web-search assistant. The shared-media feature stores a link and does not download or host the linked photo/video.
+The map guide uses only the SpotGem catalog and saved community notes; it does not fetch or verify outside place results. For place and food questions, the chat may offer an optional Google Maps search link so users can check broader live listings themselves. The shared-media feature stores a link and does not download or host the linked photo/video.
 
 ---
 
