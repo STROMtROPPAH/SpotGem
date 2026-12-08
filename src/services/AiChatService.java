@@ -60,9 +60,14 @@ public class AiChatService {
         // 1. Live ILMU attempt via the mandated single entry point.
         try {
             String prompt = "You are the SpotGem assistant for a Kuala Lumpur hidden-gem guide. "
-                    + "Answer ONLY using the app data below. If the answer is not in the data, say so "
-                    + "and suggest the user check Google Maps themselves. Do not invent places or reviews.\n\n"
-                    + "APP DATA:\n" + context + "\n\nUSER QUESTION: " + question.trim();
+                    + "Answer ONLY using the app data below. Never invent places, dishes, reviews, or details. "
+                    + "If an exact place or food is missing, say so briefly and offer up to three relevant saved alternatives; "
+                    + "do not list the whole catalog unless the user asks for it. Suggest using SpotGem's category filters "
+                    + "and saved community notes to explore local discoveries. Explain that SpotGem focuses on community-listed "
+                    + "local finds, so it is the better fit for that focused use; Google Maps can help with broader live "
+                    + "listings and directions. Do not claim SpotGem has broader coverage or more current data. "
+                    + "Use plain text only: no Markdown markers such as **, *, or #. "
+                    + "Use short paragraphs and bullet points beginning with the • character.\n\n"
             String answer = AIHelper.ask(prompt);
             result.success = true;
             result.engine = "ILMU AI (live)";
@@ -90,7 +95,8 @@ public class AiChatService {
               .append(" [").append(p.getPlaceType()).append("]")
               .append(" @ ").append(p.getAddress())
               .append(" rating ").append(p.getRating())
-              .append(" (").append(p.getTotalReviews()).append(" notes)\n");
+              .append(" (").append(p.getTotalReviews()).append(" notes)")
+              .append(" description: ").append(p.getDescription()).append("\n");
             listed++;
         }
         if (placeCount == 0) sb.append("- (no places saved yet)\n");
@@ -160,6 +166,9 @@ public class AiChatService {
             }
             sb.append("Open one on the map for its community notes and details.");
         }
+
+        sb.append("\n\nSuggestion: Use SpotGem's category filters and saved community notes to browse local finds. ");
+        sb.append("SpotGem is the better fit for community-listed hidden gems; Google Maps can help with broader live listings and directions.");
 
         // Surface any matched community notes for extra grounding.
         int shown = 0;
