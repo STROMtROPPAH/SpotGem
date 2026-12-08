@@ -72,7 +72,11 @@
       </button>
       <button class="btn btn-ghost" id="btnOpenExceptionDemo" title="FOP exception and rubric verification">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
-        <span>Audit</span>
+        <span>Error demo</span>
+      </button>
+      <button class="btn btn-ghost" id="btnOpenSettings" title="API keys & settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
       </button>
     </div>
   </header>
@@ -192,6 +196,74 @@
         <div class="legend-item"><span class="legend-color han"></span> Work & hangout</div>
       </div>
     </main>
+
+    <!-- MODAL: API key settings -->
+    <div class="modal-overlay" id="settingsModal">
+      <div class="modal modal-md">
+        <button class="modal-close" id="closeSettingsModal" aria-label="Close settings">&times;</button>
+        <div class="modal-header">
+          <div>
+            <h2>API keys &amp; settings</h2>
+            <p>Manage secrets in the private settings of the server that runs SpotGem.</p>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="settings-key-row">
+            <div class="settings-key-info">
+              <span class="settings-key-status" aria-hidden="true"></span>
+              <div>
+                <label>ILMU API key</label>
+                <span class="field-hint">Set <code>ILMU_API_KEY</code> in Render to enable live AI. Without it, AI features use the offline fallback.</span>
+              </div>
+            </div>
+          </div>
+          <div class="settings-key-row">
+            <div class="settings-key-info">
+              <span class="settings-key-status" aria-hidden="true"></span>
+              <div>
+                <label>Google Places API key <em>(optional)</em></label>
+                <span class="field-hint">Set <code>GOOGLE_PLACES_API_KEY</code> privately in Render if you enable Google Places import.</span>
+              </div>
+            </div>
+          </div>
+          <div class="settings-result" id="settingsResult" aria-live="polite">
+            For safety, API keys cannot be entered on this public page. Add or update them in the Render service's Environment settings.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ask AI Maps: floating chat drawer -->
+    <section class="ai-chat-drawer" id="aiChatDrawer" aria-label="Ask AI Maps chat" aria-hidden="true">
+      <div class="ai-chat-header">
+        <div class="ai-chat-title">
+          <span class="ai-chat-gem" aria-hidden="true">💎</span>
+          <div>
+            <h3>Ask AI Maps</h3>
+            <p id="aiChatEngine">Grounded in saved places &amp; community notes</p>
+          </div>
+        </div>
+        <button type="button" class="ai-chat-close" id="aiChatClose" aria-label="Close chat">&times;</button>
+      </div>
+      <div class="ai-chat-messages" id="aiChatMessages" aria-live="polite">
+        <div class="chat-msg chat-msg-bot">
+          <div class="chat-bubble">Hi! I'm the SpotGem AI guide. Ask me about saved places, study spots, food, or community notes — I answer only from this app's data.</div>
+        </div>
+      </div>
+      <div class="ai-chat-suggestions" id="aiChatSuggestions">
+        <button type="button" class="chat-suggestion" data-question="Best matcha cafes near Chinatown?">Best matcha cafes</button>
+        <button type="button" class="chat-suggestion" data-question="Where can I study with Wi-Fi?">Study with Wi-Fi</button>
+        <button type="button" class="chat-suggestion" data-question="Any hidden gems under RM10?">Budget gems</button>
+      </div>
+      <form class="ai-chat-inputrow" id="aiChatForm">
+        <input type="text" id="aiChatInput" placeholder="Ask about saved places or notes..." autocomplete="off" aria-label="Chat message">
+        <button type="submit" class="btn btn-primary" id="aiChatSend">Send</button>
+      </form>
+    </section>
+    <button type="button" class="ai-chat-fab" id="aiChatFab" aria-expanded="false" aria-controls="aiChatDrawer" title="Ask AI Maps">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Ask AI Maps</span>
+    </button>
 
   </div>
 

@@ -784,6 +784,99 @@ async function importVerifiedPin() {
 // -------------------------------------------------------------
 // 6c. Grounded AI chat
 // -------------------------------------------------------------
+// -------------------------------------------------------------
+// 6c-2. Ask AI Maps — floating chat drawer
+// -------------------------------------------------------------
+function toggleAiChatDrawer() {
+  const drawer = document.getElementById('aiChatDrawer');
+  const fab = document.getElementById('aiChatFab');
+  if (!drawer || !fab) return;
+  const isOpen = drawer.classList.toggle('is-open');
+  fab.setAttribute('aria-expanded', String(isOpen));
+  drawer.setAttribute('aria-hidden', String(!isOpen));
+  if (isOpen) {
+    const input = document.getElementById('aiChatInput');
+    if (input) input.focus();
+  }
+}
+
+function appendChatMessage(role, text, engine, errorMessage) {
+  const container = document.getElementById('aiChatMessages');
+  if (!container) return;
+  const wrap = document.createElement('div');
+  wrap.className = `chat-msg chat-msg-${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble';
+  bubble.textContent = text;
+  if (engine) {
+    const engineLine = document.createElement('span');
+    engineLine.className = 'chat-engine';
+    engineLine.textContent = engine;
+    bubble.appendChild(engineLine);
+  }
+  if (errorMessage) {
+    const errLine = document.createElement('span');
+    errLine.className = 'chat-error';
+    errLine.textContent = `Live AI note: ${errorMessage} — offline guide used instead.`;
+    bubble.appendChild(errLine);
+  }
+  wrap.appendChild(bubble);
+  container.appendChild(wrap);
+  container.scrollTop = container.scrollHeight;
+}
+
+function appendChatTyping() {
+  const container = document.getElementById('aiChatMessages');
+  if (!container) return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-msg chat-msg-bot chat-msg-typing';
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble';
+  bubble.innerHTML = '<span class="chat-typing"><span></span><span></span><span></span></span>';
+  wrap.appendChild(bubble);
+  container.appendChild(wrap);
+  container.scrollTop = container.scrollHeight;
+  return wrap;
+}
+
+async function sendAiChatMessage() {
+  const input = document.getElementById('aiChatInput');
+  const drawer = document.getElementById('aiChatDrawer');
+  if (!input || !drawer) return;
+  const question = input.value.trim();
+  if (!question) return;
+
+  // Ensure the drawer is open when a suggestion chip is used
+  if (!drawer.classList.contains('is-open')) toggleAiChatDrawer();
+
+  appendChatMessage('user', question);
+  input.value = '';
+  const typingBubble = appendChatTyping();
+
+  const importedContext = document.getElementById('aiRawText') ? document.getElementById('aiRawText').value.trim() : '';
+
+  try {
+    const res = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: question, importedContext: importedContext })
+    });
+    const data = await res.json();
+    if (typingBubble) typingBubble.remove();
+    if (data.success) {
+      appendChatMessage('bot', data.answer, `Engine: ${data.engine}`, data.errorMessage);
+      const engineLabel = document.getElementById('aiChatEngine');
+      if (engineLabel) engineLabel.textContent = data.engine;
+    } else {
+      appendChatMessage('bot', data.errorMessage || 'Chat failed. Please try again.');
+    }
+  } catch (err) {
+    if (typingBubble) typingBubble.remove();
+    appendChatMessage('bot', `Connection error: ${err.message}. Is the SpotGem server running?`);
+  }
+}
+
+// -------------------------------------------------------------
 async function sendChatQuestion() {
   const input = document.getElementById('chatQuestion');
   const answerBox = document.getElementById('chatAnswer');
@@ -1217,6 +1310,34 @@ function bindEvents() {
   if (btnImportPin) btnImportPin.addEventListener('click', importVerifiedPin);
   const btnSendChat = document.getElementById('btnSendChat');
   if (btnSendChat) btnSendChat.addEventListener('click', sendChatQuestion);
+
+  // Ask AI Maps drawer
+  const aiChatFab = document.getElementById('aiChatFab');
+  if (aiChatFab) aiChatFab.addEventListener('click', toggleAiChatDrawer);
+  const aiChatClose = document.getElementById('aiChatClose');
+  if (aiChatClose) aiChatClose.addEventListener('click', toggleAiChatDrawer);
+
+  // Settings (API keys)
+  const btnOpenSettings = document.getElementById('btnOpenSettings');
+  if (btnOpenSettings) btnOpenSettings.addEventListener('click', () => openModal('settingsModal'));
+  const closeSettingsModal = document.getElementById('closeSettingsModal');
+  if (closeSettingsModal) closeSettingsModal.addEventListener('click', () => closeModal('settingsModal'));
+  const aiChatForm = document.getElementById('aiChatForm');
+  if (aiChatForm) {
+    aiChatForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      sendAiChatMessage();
+    });
+  }
+  document.querySelectorAll('.chat-suggestion').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const input = document.getElementById('aiChatInput');
+      if (input) {
+        input.value = chip.dataset.question || chip.textContent;
+        sendAiChatMessage();
+      }
+    });
+  });
   
   // Link Scan Button & Auto-paste detection
   const btnScanLink = document.getElementById('btnScanLink');
