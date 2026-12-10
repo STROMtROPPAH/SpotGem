@@ -3,265 +3,566 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SpotGem — Urban Field Guide & Community Verification</title>
-  
+  <title>SpotGem — Explore Worldwide &amp; Ask Maps</title>
+  <meta name="description" content="Explore Worldwide — Independent spots, live community field notes, local vibe discovery, and web-grounded Ask Maps AI.">
+  <meta property="og:title" content="SpotGem — Explore Worldwide &amp; Ask Maps">
+  <meta property="og:description" content="Independent spots anywhere on Earth, live community field notes, local vibe discovery, and web-grounded Ask Maps AI.">
+
   <!-- Leaflet CSS for Interactive Map -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono for tabular metrics -->
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  
-  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/style.css?v=4">
 </head>
 <body>
 
-  <!-- Top App Header -->
+  <!-- Non-blocking Toast Container (replaces window.alert) -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- Top App Header: floating white rounded bar -->
   <header class="app-header blur-bar">
-    <div class="header-left">
-      <div class="brand">
-        <!-- Quiet Architectural Geometric SVG Mark -->
-        <svg class="brand-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="brand">
+      <div class="brand-mark-gem" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="12 2 2 7 12 12 22 7 12 2" />
           <polyline points="2 17 12 22 22 17" />
           <polyline points="2 12 12 17 22 12" />
         </svg>
-        <div class="brand-text">
-          <span class="brand-title">SpotGem</span>
-          <span class="brand-subtitle">Urban Field Guide &bull; Community Verification</span>
-        </div>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">SpotGem</span>
+        <span class="brand-subtitle">GLOBAL LOCAL ATLAS</span>
       </div>
     </div>
 
-    <!-- Realtime Metric Badges (Tabular figures, quiet chrome) -->
-    <div class="header-metrics">
-      <div class="metric-item">
-        <span class="metric-val" id="statTotalPlaces">0</span>
-        <span class="metric-lbl">Cataloged</span>
-      </div>
-      <div class="metric-divider"></div>
-      <div class="metric-item">
-        <span class="metric-val" id="statGems">0</span>
-        <span class="metric-lbl">Hidden gems</span>
-      </div>
-      <div class="metric-divider"></div>
-      <div class="metric-item">
-        <span class="metric-val metric-warning" id="statHypeAlerts">0</span>
-        <span class="metric-lbl">Hype alerts</span>
-      </div>
-      <div class="metric-divider"></div>
-      <div class="metric-item">
-        <span class="metric-val" id="statReviews">0</span>
-        <span class="metric-lbl">Reviews</span>
-      </div>
+    <div class="header-search">
+      <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" id="headerSearchInput" placeholder="Search places or jump to any city worldwide...">
+      <button type="button" class="btn-jump-city" id="btnHeaderJump" title="Jump map to city or area">Go</button>
+      <span class="kl-chip" id="headerRegionChip">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+        <span id="headerRegionCode">WORLD</span>
+      </span>
     </div>
 
-    <!-- Header Actions (Line icons, standard heights, no emoji) -->
     <div class="header-actions">
-      <button class="btn btn-secondary" id="btnOpenTripPlanner">
+      <button class="btn btn-secondary" id="btnOpenTripPlanner" title="Plan a weather-aware trip">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
         <span>Plan a trip</span>
       </button>
-      <button class="btn btn-secondary" id="btnOpenAiModal">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/></svg>
-        <span>Verify link</span>
+      <button class="btn btn-primary" id="btnOpenChat" title="Ask Maps: search Google, Reddit, TikTok & global places">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        <span>Ask Maps</span>
       </button>
-      <button class="btn btn-secondary" id="btnOpenMapGuide">Ask map guide</button>
-      <button class="btn btn-primary" id="btnOpenAddModal">
+      <button class="btn btn-secondary" id="btnOpenAiModal" title="Verify social post hype or extract spot from link">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span>Add from link</span>
+      </button>
+      <button class="btn btn-ghost" id="btnOpenAddModal" title="Add a place to the map">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         <span>Add place</span>
       </button>
-      <button class="btn btn-ghost" id="btnOpenExceptionDemo" title="FOP exception and rubric verification">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
-        <span>Error demo</span>
+      <button type="button" class="btn btn-ghost icon-only" id="themeToggleBtn" title="Switch light / dark theme" aria-label="Switch light or dark theme">
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
       </button>
-      <button class="btn btn-ghost" id="btnOpenSettings" title="API keys & settings">
+      <button class="btn btn-ghost icon-only" id="btnOpenSettings" title="Preferences, AI status &amp; project download">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Settings</span>
+      </button>
+      <button class="btn btn-secondary" id="btnOpenLogin" title="Sign up or log in to your SpotGem profile">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span id="loginBtnLabel">Sign up</span>
       </button>
     </div>
   </header>
 
   <!-- Main Split Layout -->
   <div class="main-container">
-    
-    <!-- Left Sidebar: Filters & Cards List -->
+
+    <!-- Left Sidebar: Explore Worldwide -->
     <aside class="sidebar">
       <div class="sidebar-content" id="sidebarContent" aria-hidden="false">
-      <div class="sidebar-search">
-        <div class="search-box">
-          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input type="text" id="searchInput" placeholder="Search places, streets, categories...">
-          <button id="clearSearchBtn" class="clear-btn" style="display:none;">&times;</button>
+        <div class="sidebar-eyebrow"><span class="eyebrow-dot"></span>THE GLOBAL COMMUNITY MAP</div>
+        <div class="sidebar-hero">
+          <h1 class="sidebar-title">Explore World<span class="title-dot">.</span></h1>
+          <p class="sidebar-tagline">Independent spots anywhere. Real local advice.</p>
         </div>
-      </div>
 
-      <!-- From Uiverse.io by mymiamo; adapted as SpotGem's 2x2 place filters. -->
-      <div class="category-pills">
-        <button class="pill active" type="button" data-category="ALL" aria-pressed="true">
-          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M11.47 3.841a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.061l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 1 0 1.061 1.06l8.69-8.689Z"></path><path d="m12 5.432 8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V21a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.432Z"></path></svg>
-          <span>All places</span>
+        <button type="button" class="ask-maps-promo" id="askMapsPromo" title="Open Ask Maps global web &amp; social search">
+          <span class="promo-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </span>
+          <span class="promo-text">
+            <strong>Ask Maps</strong>
+            <small>Search Google, Reddit, TikTok &amp; world places</small>
+          </span>
+          <span class="promo-arrow" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+          </span>
         </button>
-        <button class="pill" type="button" data-category="GEM" aria-pressed="false">
-          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 21a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3V18a3 3 0 0 0 3 3h15ZM1.5 10.146V6a3 3 0 0 1 3-3h5.379a2.25 2.25 0 0 1 1.59.659l2.122 2.121c.14.141.331.22.53.22H19.5a3 3 0 0 1 3 3v1.146A4.483 4.483 0 0 0 19.5 9h-15a4.483 4.483 0 0 0-3 1.146Z"></path></svg>
-          <span>Hidden gems</span>
-        </button>
-        <button class="pill" type="button" data-category="EAT" aria-pressed="false">
-          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6.75 2.25A.75.75 0 0 1 7.5 3v1.5h9V3A.75.75 0 0 1 18 3v1.5h.75a3 3 0 0 1 3 3v11.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3H6V3a.75.75 0 0 1 .75-.75Zm13.5 9a1.5 1.5 0 0 0-1.5-1.5H5.25a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5v-7.5Z" clip-rule="evenodd"></path></svg>
-          <span>Food &amp; dining</span>
-        </button>
-        <button class="pill" type="button" data-category="HAN" aria-pressed="false">
-          <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17.004 10.407c.138.435-.216.842-.672.842h-3.465a.75.75 0 0 1-.65-.375l-1.732-3c-.229-.396-.053-.907.393-1.004a5.252 5.252 0 0 1 6.126 3.537ZM8.12 8.464c.307-.338.838-.235 1.066.16l1.732 3a.75.75 0 0 1 0 .75l-1.732 3c-.229.397-.76.5-1.067.161A5.23 5.23 0 0 1 6.75 12a5.23 5.23 0 0 1 1.37-3.536ZM10.878 17.13c-.447-.098-.623-.608-.394-1.004l1.733-3.002a.75.75 0 0 1 .65-.375h3.465c.457 0 .81.407.672.842a5.252 5.252 0 0 1-6.126 3.539Z"></path><path fill-rule="evenodd" d="M21 12.75a.75.75 0 1 0 0-1.5h-.783a8.22 8.22 0 0 0-.237-1.357l.734-.267a.75.75 0 1 0-.513-1.41l-.735.268a8.24 8.24 0 0 0-.689-1.192l.6-.503a.75.75 0 1 0-.964-1.149l-.6.504a8.3 8.3 0 0 0-1.054-.885l.391-.678a.75.75 0 1 0-1.299-.75l-.39.676a8.188 8.188 0 0 0-1.295-.47l.136-.77a.75.75 0 0 0-1.477-.26l-.136.77a8.36 8.36 0 0 0-1.377 0l-.136-.77a.75.75 0 1 0-1.477.26l.136.77c-.448.121-.88.28-1.294.47l-.39-.676a.75.75 0 0 0-1.3.75l.392.678a8.29 8.29 0 0 0-1.054.885l-.6-.504a.75.75 0 1 0-.965 1.149l.6.503a8.243 8.243 0 0 0-.689 1.192L3.8 8.216a.75.75 0 1 0-.513 1.41l.735.267a8.222 8.222 0 0 0-.238 1.356h-.783a.75.75 0 0 0 0 1.5h.783c.042.464.122.917.238 1.356l-.735.268a.75.75 0 0 0 .513 1.41l.735-.268c.197.417.428.816.69 1.191l-.6.504a.75.75 0 0 0 .963 1.15l.601-.505c.326.323.679.62 1.054.885l-.392.68a.75.75 0 0 0 1.3.75l.39-.679c.414.192.847.35 1.294.471l-.136.77a.75.75 0 0 0 1.477.261l.137-.772a8.332 8.332 0 0 0 1.376 0l.136.772a.75.75 0 1 0 1.477-.26l-.136-.771a8.19 8.19 0 0 0 1.294-.47l.391.677a.75.75 0 0 0 1.3-.75l-.393-.679a8.29 8.29 0 0 0 1.054-.885l.601.504a.75.75 0 0 0 .964-1.15l-.6-.503c.261-.375.492-.774.69-1.191l.735.267a.75.75 0 1 0 .512-1.41l-.734-.267c.115-.439.195-.892.237-1.356h.784Zm-2.657-3.06a6.744 6.744 0 0 0-1.19-2.053 6.784 6.784 0 0 0-1.82-1.51A6.705 6.705 0 0 0 12 5.25a6.8 6.8 0 0 0-1.225.11 6.7 6.7 0 0 0-2.15.793 6.784 6.784 0 0 0-2.952 3.489.76.76 0 0 1-.036.098A6.74 6.74 0 0 0 5.251 12a6.74 6.74 0 0 0 3.366 5.842l.009.005a6.704 6.704 0 0 0 2.18.798l.022.003a6.792 6.792 0 0 0 2.368-.004 6.704 6.704 0 0 0 2.205-.811 6.785 6.785 0 0 0 1.762-1.484l.009-.01.009-.01a6.743 6.743 0 0 0 1.18-2.066c.253-.707.39-1.469.39-2.263a6.74 6.74 0 0 0-.408-2.309Z" clip-rule="evenodd"></path></svg>
-          <span>Work &amp; hangouts</span>
-        </button>
-      </div>
 
-      <!-- Filter Subrow -->
-      <div class="filter-subrow">
-        <span class="filter-count" id="placesCountText">0 places listed</span>
-        <select id="ratingFilter" class="select-filter">
-          <option value="0">Any rating</option>
-          <option value="4.0">Rated 4.0+</option>
-          <option value="4.7">Rated 4.7+ (Top tier)</option>
-        </select>
-      </div>
-
-      <!-- Places List Scrollable Container -->
-      <div class="places-list" id="placesList">
-        <div class="loading-state">
-          <div class="spinner"></div>
-          <p>Connecting to catalog...</p>
+        <div class="sidebar-search">
+          <div class="search-box">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="searchInput" placeholder="Search places, streets, categories...">
+            <button id="clearSearchBtn" class="clear-btn" style="display:none;">&times;</button>
+          </div>
         </div>
-      </div>
+
+        <div class="category-pills">
+          <button class="pill active" type="button" data-category="ALL" aria-pressed="true">
+            <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M11.47 3.841a.75.75 0 0 1 1.06 0l8.69 8.69a.75.75 0 1 0 1.06-1.061l-8.689-8.69a2.25 2.25 0 0 0-3.182 0l-8.69 8.69a.75.75 0 1 0 1.061 1.06l8.69-8.689Z"></path><path d="m12 5.432 8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 0 1-.75-.75v-4.5a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 0-.75.75V21a.75.75 0 0 1-.75.75H5.625a1.875 1.875 0 0 1-1.875-1.875v-6.198a2.29 2.29 0 0 0 .091-.086L12 5.432Z"></path></svg>
+            <span>All places</span>
+          </button>
+          <button class="pill" type="button" data-category="GEM" aria-pressed="false">
+            <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 21a3 3 0 0 0 3-3v-4.5a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3V18a3 3 0 0 0 3 3h15ZM1.5 10.146V6a3 3 0 0 1 3-3h5.379a2.25 2.25 0 0 1 1.59.659l2.122 2.121c.14.141.331.22.53.22H19.5a3 3 0 0 1 3 3v1.146A4.483 4.483 0 0 0 19.5 9h-15a4.483 4.483 0 0 0-3 1.146Z"></path></svg>
+            <span>Hidden gems</span>
+          </button>
+          <button class="pill" type="button" data-category="EAT" aria-pressed="false">
+            <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6.75 2.25A.75.75 0 0 1 7.5 3v1.5h9V3A.75.75 0 0 1 18 3v1.5h.75a3 3 0 0 1 3 3v11.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3H6V3a.75.75 0 0 1 .75-.75Zm13.5 9a1.5 1.5 0 0 0-1.5-1.5H5.25a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5v-7.5Z" clip-rule="evenodd"></path></svg>
+            <span>Food &amp; dining</span>
+          </button>
+          <button class="pill" type="button" data-category="HAN" aria-pressed="false">
+            <svg class="sidebar-filter-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17.004 10.407c.138.435-.216.842-.672.842h-3.465a.75.75 0 0 1-.65-.375l-1.732-3c-.229-.396-.053-.907.393-1.004a5.252 5.252 0 0 1 6.126 3.537ZM8.12 8.464c.307-.338.838-.235 1.066.16l1.732 3a.75.75 0 0 1 0 .75l-1.732 3c-.229.397-.76.5-1.067.161A5.23 5.23 0 0 1 6.75 12a5.23 5.23 0 0 1 1.37-3.536ZM10.878 17.13c-.447-.098-.623-.608-.394-1.004l1.733-3.002a.75.75 0 0 1 .65-.375h3.465c.457 0 .81.407.672.842a5.252 5.252 0 0 1-6.126 3.539Z"></path><path fill-rule="evenodd" d="M21 12.75a.75.75 0 1 0 0-1.5h-.783a8.22 8.22 0 0 0-.237-1.357l.734-.267a.75.75 0 1 0-.513-1.41l-.735.268a8.24 8.24 0 0 0-.689-1.192l.6-.503a.75.75 0 1 0-.964-1.149l-.6.504a8.3 8.3 0 0 0-1.054-.885l.391-.678a.75.75 0 1 0-1.299-.75l-.39.676a8.188 8.188 0 0 0-1.295-.47l.136-.77a.75.75 0 0 0-1.477-.26l-.136.77a8.36 8.36 0 0 0-1.377 0l-.136-.77a.75.75 0 1 0-1.477.26l.136.77c-.448.121-.88.28-1.294.47l-.39-.676a.75.75 0 0 0-1.3.75l.392.678a8.29 8.29 0 0 0-1.054.885l-.6-.504a.75.75 0 1 0-.965 1.149l.6.503a8.243 8.243 0 0 0-.689 1.192L3.8 8.216a.75.75 0 1 0-.513 1.41l.735.267a8.222 8.222 0 0 0-.238 1.356h-.783a.75.75 0 0 0 0 1.5h.783c.042.464.122.917.238 1.356l-.735.268a.75.75 0 0 0 .513 1.41l.735-.268c.197.417.428.816.69 1.191l-.6.504a.75.75 0 0 0 .963 1.15l.601-.505c.326.323.679.62 1.054.885l-.392.68a.75.75 0 0 0 1.3.75l.39-.679c.414.192.847.35 1.294.471l-.136.77a.75.75 0 0 0 1.477.261l.137-.772a8.332 8.332 0 0 0 1.376 0l.136.772a.75.75 0 1 0 1.477-.26l-.136-.771a8.19 8.19 0 0 0 1.294-.47l.391.677a.75.75 0 0 0 1.3-.75l-.393-.679a8.29 8.29 0 0 0 1.054-.885l.601.504a.75.75 0 0 0 .964-1.15l-.6-.503c.261-.375.492-.774.69-1.191l.735.267a.75.75 0 1 0 .512-1.41l-.734-.267c.115-.439.195-.892.237-1.356h.784Zm-2.657-3.06a6.744 6.744 0 0 0-1.19-2.053 6.784 6.784 0 0 0-1.82-1.51A6.705 6.705 0 0 0 12 5.25a6.8 6.8 0 0 0-1.225.11 6.7 6.7 0 0 0-2.15.793 6.784 6.784 0 0 0-2.952 3.489.76.76 0 0 1-.036.098A6.74 6.74 0 0 0 5.251 12a6.74 6.74 0 0 0 3.366 5.842l.009.005a6.704 6.704 0 0 0 2.18.798l.022.003a6.792 6.792 0 0 0 2.368-.004 6.704 6.704 0 0 0 2.205-.811 6.785 6.785 0 0 0 1.762-1.484l.009-.01.009-.01a6.743 6.743 0 0 0 1.18-2.066c.253-.707.39-1.469.39-2.263a6.74 6.74 0 0 0-.408-2.309Z" clip-rule="evenodd"></path></svg>
+            <span>Work &amp; hangouts</span>
+          </button>
+        </div>
+
+        <div class="filter-subrow">
+          <span class="filter-count" id="placesCountText">Showing 0 spots</span>
+          <select id="ratingFilter" class="select-filter">
+            <option value="0">Any rating</option>
+            <option value="4.0">Rated 4.0+</option>
+            <option value="4.7">Rated 4.7+ (Top tier)</option>
+          </select>
+        </div>
+
+        <div class="places-list" id="placesList">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Connecting to catalog...</p>
+          </div>
+        </div>
       </div>
       <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Minimize sidebar" aria-controls="sidebarContent" aria-expanded="true" title="Minimize sidebar">
         <span aria-hidden="true">&gt;</span>
       </button>
     </aside>
 
-    <!-- Right Side: Interactive Map (The Hero Visual Moment) -->
+    <!-- Right Side: Interactive Map -->
     <main class="map-wrapper" id="mapWrapper">
       <div id="map"></div>
 
-      <div class="map-controls" id="mapControls">
-        <button class="map-controls-trigger" id="mapControlsToggle" type="button"
-                aria-expanded="false" aria-controls="mapControlsMenu">
-          <span>Map controls</span>
-          <span aria-hidden="true">⌄</span>
+      <!-- Zoom & Locate controls -->
+      <div class="map-zoom-controls">
+        <button type="button" id="mapZoomIn" class="zoom-btn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" id="mapZoomOut" class="zoom-btn" aria-label="Zoom out" title="Zoom out">&minus;</button>
+        <button type="button" id="mapLocateBtn" class="zoom-btn locate-btn" aria-label="Locate my current location" title="Center map on my current location">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7" stroke-opacity="0.45"/></svg>
         </button>
-        <div class="map-controls-menu" id="mapControlsMenu" hidden>
-          <button class="map-control-action" id="mapZoomIn" type="button"><span>Zoom in</span><kbd>+</kbd></button>
-          <button class="map-control-action" id="mapZoomOut" type="button"><span>Zoom out</span><kbd>−</kbd></button>
-          <div class="map-control-divider"></div>
-          <div class="map-theme-toggle">
-            <span>Dark mode</span>
-            <!-- From Uiverse.io by RiccardoRapelli - https://uiverse.io/RiccardoRapelli/jolly-chicken-91
-            MIT License, Copyright (c) RiccardoRapelli (Riccardo Rapelli) -->
-            <label class="spotgem-theme-switch" aria-label="Dark mode">
-              <input id="darkModeToggle" type="checkbox" role="switch" aria-label="Dark mode">
-              <span class="theme-slider round" aria-hidden="true">
-                <span class="sun-moon">
-                  <svg id="theme-moon-dot-1" class="moon-dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-moon-dot-2" class="moon-dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-moon-dot-3" class="moon-dot" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-light-ray-1" class="light-ray" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-light-ray-2" class="light-ray" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-light-ray-3" class="light-ray" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-cloud-1" class="cloud-dark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-cloud-2" class="cloud-dark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-cloud-3" class="cloud-dark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-cloud-4" class="cloud-light" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-cloud-5" class="cloud-light" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                  <svg id="theme-cloud-6" class="cloud-light" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50"></circle></svg>
-                </span>
-                <span class="stars">
-                  <svg id="theme-star-1" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
-                  <svg id="theme-star-2" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
-                  <svg id="theme-star-3" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
-                  <svg id="theme-star-4" class="star" viewBox="0 0 20 20"><path d="M 0 10 C 10 10,10 10 ,0 10 C 10 10 , 10 10 , 10 20 C 10 10 , 10 10 , 20 10 C 10 10 , 10 10 , 10 0 C 10 10,10 10 ,0 10 Z"></path></svg>
-                </span>
-              </span>
-            </label>
-          </div>
-        </div>
       </div>
 
-      <div class="map-overlay-hint" id="mapOverlayHint">
+      <div class="map-overlay-hint" id="mapOverlayHint" style="display:none;">
         <span>Click anywhere on the map to pin a new location</span>
+      </div>
+
+      <!-- Active map region chip (updates as you pan anywhere worldwide) -->
+      <div class="map-city-chip">
+        <span class="city-chip-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+        </span>
+        <div class="city-chip-text">
+          <strong id="cityChipTitle">Kuala Lumpur</strong>
+          <small id="cityChipMeta">WORLD ATLAS &middot; MY</small>
+        </div>
+        <span class="city-chip-clock" id="cityClock" aria-hidden="true"></span>
+      </div>
+
+      <!-- Top-right map tabs -->
+      <div class="map-top-tabs">
+        <button type="button" class="map-tab" id="mapTabLocalVibe">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          Local Vibe
+        </button>
+        <button type="button" class="map-tab" id="mapTabCommunity">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="20" x2="4" y2="12"/><line x1="10" y1="20" x2="10" y2="5"/><line x1="16" y1="20" x2="16" y2="9"/><line x1="22" y1="20" x2="22" y2="3"/></svg>
+          Community
+        </button>
+        <button type="button" class="map-tab" id="mapTabStats">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="9" x2="8" y2="15"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="16" y1="11" x2="16" y2="15"/></svg>
+          Statistics
+        </button>
+      </div>
+
+      <!-- Bottom-left: Categories + Weather glass cards -->
+      <div class="map-bottom-cards">
+        <div class="map-card" id="mapCardCategories">
+          <div class="map-card-head">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            Categories
+          </div>
+          <div class="cat-row"><span class="cat-label"><span class="dot dot-gem"></span>Gems</span><span class="cat-count" id="catGems">0</span></div>
+          <div class="cat-bar"><div class="cat-bar-fill gem" id="catGemsBar"></div></div>
+          <div class="cat-row"><span class="cat-label"><span class="dot dot-eat"></span>Food</span><span class="cat-count" id="catFood">0</span></div>
+          <div class="cat-bar"><div class="cat-bar-fill eat" id="catFoodBar"></div></div>
+          <div class="cat-row"><span class="cat-label"><span class="dot dot-han"></span>Hangouts</span><span class="cat-count" id="catHangouts">0</span></div>
+          <div class="cat-bar"><div class="cat-bar-fill han" id="catHangoutsBar"></div></div>
+        </div>
+        <div class="map-card" id="mapCardWeather">
+          <div class="map-card-head">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M17 18a5 5 0 0 0-1-10 6 6 0 0 0-11 3 4 4 0 0 0 0 8z"/></svg>
+            Weather
+            <span class="weather-dot" id="weatherDot"></span>
+          </div>
+          <div class="weather-temp" id="weatherTemp">--</div>
+          <div class="weather-note" id="weatherNote">Checking forecast...</div>
+        </div>
       </div>
 
       <!-- Minimal Legend -->
       <div class="map-legend">
         <div class="legend-item"><span class="legend-color gem"></span> Hidden gem</div>
-        <div class="legend-item"><span class="legend-color eat"></span> Food & dining</div>
-        <div class="legend-item"><span class="legend-color han"></span> Work & hangout</div>
+        <div class="legend-item"><span class="legend-color eat"></span> Food &amp; dining</div>
+        <div class="legend-item"><span class="legend-color han"></span> Work &amp; hangout</div>
       </div>
     </main>
 
-    <!-- MODAL: API key settings -->
-    <div class="modal-overlay" id="settingsModal">
+    <!-- Local Vibe Discovery Drawer ("Better Google Maps" Explore Feed) -->
+    <section class="local-vibe-drawer" id="localVibeDrawer" aria-label="Local Vibe discovery feed" aria-hidden="true">
+      <div class="lv-header">
+        <div>
+          <h2>Local vibe</h2>
+          <p class="lv-subtitle" id="lvSubtitle">Curated spots, foodie drops &amp; local trending picks</p>
+        </div>
+        <div class="lv-header-right">
+          <span class="lv-weather-pill" id="lvWeatherPill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 18a5 5 0 0 0-1-10 6 6 0 0 0-11 3 4 4 0 0 0 0 8z"/></svg>
+            <span id="lvTemp">--&deg;</span>
+          </span>
+          <button type="button" class="ai-chat-close" id="localVibeClose" aria-label="Close Local Vibe">&times;</button>
+        </div>
+      </div>
+
+      <div class="lv-scroll">
+        <!-- Make plans with Ask Maps banner card -->
+        <div class="lv-ask-card">
+          <div class="lv-ask-copy">
+            <div class="lv-ask-title">Make plans with <span class="lv-ask-sparkle">✦ Ask Maps</span></div>
+            <div class="lv-ask-chips">
+              <button type="button" class="lv-prompt-btn" data-prompt="Things to do near me this weekend">
+                <span>&#8627;</span> Things to do nearby?
+              </button>
+              <button type="button" class="lv-prompt-btn" data-prompt="Best ramen and izakaya spots in Shibuya Tokyo">
+                <span>&#8627;</span> Ramen in Shibuya Tokyo
+              </button>
+            </div>
+          </div>
+          <div class="lv-ask-avatars" aria-hidden="true">
+            <span class="lv-mini-badge b1">🍜</span>
+            <span class="lv-mini-badge b2">🍵</span>
+            <span class="lv-mini-badge b3">🌿</span>
+          </div>
+        </div>
+
+        <!-- Trending on Maps -->
+        <div class="lv-section-head">
+          <h3>Trending on Maps</h3>
+          <button type="button" class="lv-link-btn" id="lvAskTrendingBtn">Search live trends &rarr;</button>
+        </div>
+        <div class="lv-hscroll" id="lvTrendingRow"></div>
+
+        <!-- The foodie drop (2x2 photo collages) -->
+        <div class="lv-section-head">
+          <h3>The foodie drop</h3>
+        </div>
+        <div class="lv-hscroll" id="lvFoodieDropRow"></div>
+
+        <!-- Signature sights -->
+        <div class="lv-section-head">
+          <h3>Signature sights</h3>
+        </div>
+        <div class="lv-hscroll" id="lvSightsRow"></div>
+      </div>
+
+      <div class="lv-bottom-nav">
+        <button type="button" class="lv-nav-item active" id="lvNavExplore">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>Explore</span>
+        </button>
+        <button type="button" class="lv-nav-item" id="lvNavCommunity">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span>Community</span>
+        </button>
+        <button type="button" class="lv-nav-item" id="lvNavContribute">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>Contribute</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- MODAL: Sign up first / Log in -->
+    <div class="modal-overlay" id="loginModal">
       <div class="modal modal-md">
-        <button class="modal-close" id="closeSettingsModal" aria-label="Close settings">&times;</button>
+        <button class="modal-close" id="closeLoginModal" aria-label="Close account modal">&times;</button>
         <div class="modal-header">
           <div>
-            <h2>API keys &amp; settings</h2>
-            <p>Manage secrets in the private settings of the server that runs SpotGem.</p>
+            <h2 id="loginModalTitle">Create your SpotGem profile</h2>
+            <p>Sign up first or log in to post community field notes, live updates, and local reviews worldwide.</p>
           </div>
         </div>
         <div class="modal-body">
-          <div class="settings-key-row">
-            <div class="settings-key-info">
-              <span class="settings-key-status" aria-hidden="true"></span>
-              <div>
-                <label>ILMU API key</label>
-                <span class="field-hint">Set <code>ILMU_API_KEY</code> in Render to enable live AI. Without it, AI features use the offline fallback.</span>
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" id="authTabSignup" role="tab" aria-selected="true">Sign up (New explorer)</button>
+            <button type="button" class="auth-tab" id="authTabLogin" role="tab" aria-selected="false">Log in</button>
+          </div>
+          <div id="registerFormArea">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="regUsername">Username</label>
+                <input type="text" id="regUsername" placeholder="unique username" autocomplete="username">
+              </div>
+              <div class="form-group">
+                <label for="regPassword">Password</label>
+                <input type="password" id="regPassword" placeholder="min 4 characters" autocomplete="new-password">
               </div>
             </div>
-          </div>
-          <div class="settings-key-row">
-            <div class="settings-key-info">
-              <span class="settings-key-status" aria-hidden="true"></span>
-              <div>
-                <label>Google Places API key <em>(optional)</em></label>
-                <span class="field-hint">Set <code>GOOGLE_PLACES_API_KEY</code> privately in Render if you enable Google Places import.</span>
-              </div>
+            <div class="form-group">
+              <label for="regFullName">Full name (shown on your verified profile)</label>
+              <input type="text" id="regFullName" placeholder="e.g. Aisha Rahman">
             </div>
+            <div class="form-group">
+              <label for="regEmail">Email address</label>
+              <input type="email" id="regEmail" placeholder="you@example.com">
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary" id="btnDoRegister">Create verified profile</button>
+              <button type="button" class="btn btn-secondary" id="btnShowLogin">Already have an account? Log in</button>
+            </div>
+            <div class="settings-result" id="registerResult" style="display:none;"></div>
           </div>
-          <div class="settings-result" id="settingsResult" aria-live="polite">
-            For safety, API keys cannot be entered on this public page. Add or update them in the Render service's Environment settings.
+          <div id="loginFormArea" style="display:none;">
+            <div class="form-group">
+              <label for="loginUsername">Username</label>
+              <input type="text" id="loginUsername" placeholder="e.g. fariz_um" autocomplete="username">
+            </div>
+            <div class="form-group">
+              <label for="loginPassword">Password</label>
+              <input type="password" id="loginPassword" placeholder="Your password" autocomplete="current-password">
+            </div>
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary" id="btnDoLogin">Log in</button>
+              <button type="button" class="btn btn-secondary" id="btnShowRegister">Create a new profile instead</button>
+            </div>
+            <div class="settings-result" id="loginResult" style="display:none;"></div>
+            <p class="field-hint" style="margin-top:10px;">New to SpotGem? Select Sign up to create an account.</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Ask AI Maps: floating chat drawer -->
-    <section class="ai-chat-drawer" id="aiChatDrawer" aria-label="Ask AI Maps chat" aria-hidden="true">
-      <div class="ai-chat-header">
-        <div class="ai-chat-title">
-          <span class="ai-chat-gem" aria-hidden="true">💎</span>
+    <!-- Community drawer (right side panel) -->
+    <section class="community-drawer" id="communityDrawer" aria-label="Community feed" aria-hidden="true">
+      <div class="community-header cm-header">
+        <div class="cm-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0e5c38" stroke-width="1.75" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="7" x2="8" y2="17"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+        </div>
+        <div class="cm-titles">
+          <h3>SpotGem community</h3>
+          <p>Ask locals, swap trip tips, and find out what's happening now.</p>
+        </div>
+        <button type="button" class="ai-chat-close" id="communityClose" aria-label="Close community">&times;</button>
+      </div>
+
+      <div class="cm-tabs">
+        <button type="button" class="cm-tab active" id="cmTabFieldNotes">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M16 8l-4.5 4.5L9 10l-2 2 4 4 7-7z"/></svg>
+          Field notes
+        </button>
+        <button type="button" class="cm-tab" id="cmTabShare">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Share a visit
+        </button>
+        <button type="button" class="cm-tab" id="cmTabProfile">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Profile
+        </button>
+      </div>
+
+      <!-- Profile Panel (shown when Profile tab is clicked) -->
+      <div class="cm-profile-panel" id="cmProfilePanel" style="display:none;"></div>
+
+      <div class="cm-filterbar" id="cmFilterBar">
+        <button type="button" class="cm-filter active" data-cfilter="ALL">All notes</button>
+        <button type="button" class="cm-filter" data-cfilter="QUESTION">Questions</button>
+        <button type="button" class="cm-filter" data-cfilter="LIVE">Live</button>
+        <button type="button" class="cm-filter" data-cfilter="REVIEW">Stories</button>
+        <button type="button" class="cm-filter" data-cfilter="PHOTO">Reviews</button>
+        <button type="button" class="cm-refresh" id="cmRefresh" title="Refresh feed" aria-label="Refresh feed">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+
+      <div class="cm-composer" id="communityCompose" style="display:none;">
+        <div class="community-user-chip" id="communityUserChip">Not logged in — log in to post</div>
+        <div class="community-type-row" id="communityTypeRow">
+          <button type="button" class="pill active" data-ptype="REVIEW">Trip story</button>
+          <button type="button" class="pill" data-ptype="LIVE">Live update</button>
+          <button type="button" class="pill" data-ptype="QUESTION">Question</button>
+          <button type="button" class="pill" data-ptype="PHOTO">Photo review</button>
+        </div>
+        <select id="communityPlaceSelect" class="cm-place-select" aria-label="Tag a place on the map">
+          <option value="">Tag a place (optional)...</option>
+        </select>
+        <textarea id="communityPostBody" rows="2" placeholder="Share your experience, ask the community, or post a live update..."></textarea>
+        <div class="community-compose-row">
+          <input type="text" id="communityPostMedia" placeholder="Photo URL or /src/assets/images/...">
+          <select id="communityPhotoPreset" class="cm-preset-select" title="Pick a quick local photo">
+            <option value="">Photo preset</option>
+            <option value="/src/assets/images/kl_nasi_lemak_padang_1796874251666.jpg">Nasi Lemak</option>
+            <option value="/src/assets/images/kl_chinatown_lanterns_1796874254711.jpg">Chinatown</option>
+            <option value="/src/assets/images/kl_matcha_indie_cafe_1796874254753.jpg">Matcha Cafe</option>
+            <option value="/src/assets/images/kl_taman_tugu_trail_1796874255660.jpg">Taman Tugu</option>
+            <option value="/src/assets/images/kl_rexkl_bookshop_1796874255949.jpg">REXKL Books</option>
+            <option value="/src/assets/images/kl_mee_tarik_noodles_1796874255955.jpg">Mee Tarik</option>
+          </select>
+          <button type="button" class="btn btn-primary" id="btnCommunityPost">Post</button>
+        </div>
+      </div>
+
+      <div class="community-feed" id="communityFeed" aria-live="polite"></div>
+    </section>
+
+    <!-- MODAL: Preferences, AI Engine Status & Zip Download (NO client API key inputs) -->
+    <div class="modal-overlay" id="settingsModal">
+      <div class="modal modal-md">
+        <button class="modal-close" id="closeSettingsModal" aria-label="Close settings">&times;</button>
+        <div class="modal-header">
           <div>
-            <h3>Ask AI Maps</h3>
-            <p id="aiChatEngine">Grounded in saved places &amp; community notes</p>
+            <h2>Preferences &amp; system status</h2>
+            <p>Check AI engine setup, customize theme, or download the updated project bundle.</p>
           </div>
         </div>
-        <button type="button" class="ai-chat-close" id="aiChatClose" aria-label="Close chat">&times;</button>
-      </div>
-      <div class="ai-chat-messages" id="aiChatMessages" aria-live="polite">
-        <div class="chat-msg chat-msg-bot">
-          <div class="chat-bubble">Hi! I'm the SpotGem AI guide. Ask me about saved places, study spots, food, or community notes — I answer only from this app's data.</div>
+        <div class="modal-body">
+          <div class="settings-key-row">
+            <div class="settings-key-info" style="justify-content:space-between; margin-bottom:0; align-items:flex-start; gap:12px;">
+              <div>
+                <label>AI search &amp; server engine status</label>
+                <span class="field-hint" id="settingsAiStatusText">Checking server AI configuration...</span>
+                <span class="field-hint" style="margin-top:4px;">For full Gemini + Google Search grounding, add <code>GEMINI_API_KEY</code> in AI Studio&rsquo;s <strong>Secrets</strong> panel (key icon) for this preview, or in <code>.env</code> / <code>data/config.txt</code> when running the downloaded <code>.zip</code> locally.</span>
+              </div>
+              <span class="ai-status-pill" id="settingsAiBadge">Checking...</span>
+            </div>
+          </div>
+
+          <div class="settings-key-row">
+            <div class="settings-key-info" style="margin-bottom:8px;">
+              <label>Submit API keys</label>
+              <span class="field-hint">Paste your keys to activate live AI features instantly — no restart needed. Keys are saved privately to <code>data/config.txt</code> on the server and never shown back in the browser. Any one key is enough; the rest are optional.</span>
+            </div>
+            <form id="apiKeyForm" autocomplete="off">
+              <div class="settings-key-row" style="margin-bottom:10px;">
+                <input type="password" id="inputGeminiKey" placeholder="GEMINI_API_KEY (Google AI Studio)" style="width:100%;" autocomplete="off" />
+              </div>
+              <div class="settings-key-row" style="margin-bottom:10px;">
+                <input type="password" id="inputIlmuKey" placeholder="ILMU_API_KEY (optional)" style="width:100%;" autocomplete="off" />
+              </div>
+              <div class="settings-key-row" style="margin-bottom:10px;">
+                <input type="password" id="inputPlacesKey" placeholder="GOOGLE_PLACES_API_KEY (optional)" style="width:100%;" autocomplete="off" />
+              </div>
+              <div style="display:flex; align-items:center; gap:12px;">
+                <button type="submit" class="btn btn-primary" id="btnSaveKeys">Save &amp; activate</button>
+                <span class="field-hint" id="apiKeySaveStatus"></span>
+              </div>
+            </form>
+          </div>
+
+          <div class="settings-key-row">
+            <div class="settings-key-info" style="justify-content:space-between; margin-bottom:0; align-items:center;">
+              <div>
+                <label>Dark map &amp; surface theme</label>
+                <span class="field-hint">Switch between crisp editorial paper and night atlas mode.</span>
+              </div>
+              <button type="button" class="btn btn-secondary" id="btnToggleThemeModal">Toggle theme</button>
+            </div>
+          </div>
+
+          <div class="settings-key-row">
+            <div class="settings-key-info" style="justify-content:space-between; margin-bottom:0; align-items:center;">
+              <div>
+                <label>Download updated SpotGem project</label>
+                <span class="field-hint">Complete source code, data files, and web frontend bundle.</span>
+              </div>
+              <a class="btn btn-primary" href="/api/download-zip" download="spotgem-updated.zip" style="text-decoration:none;">Download .zip</a>
+            </div>
+          </div>
+
+          <div class="settings-key-row">
+            <div class="settings-key-info" style="justify-content:space-between; margin-bottom:0; align-items:center;">
+              <div>
+                <label>Backend summary report</label>
+                <span class="field-hint">Generates formatted analytics summary in <code>reports/summary_report.txt</code>.</span>
+              </div>
+              <button type="button" class="btn btn-secondary" id="btnGenerateReport">Generate report</button>
+            </div>
+          </div>
+
+          <div class="settings-key-row">
+            <div class="settings-key-info" style="justify-content:space-between; margin-bottom:0; align-items:center;">
+              <div>
+                <label>Exception &amp; validation tests</label>
+                <span class="field-hint">Test custom backend exceptions and error-handling responses.</span>
+              </div>
+              <button type="button" class="btn btn-secondary" id="btnOpenExceptionDemo">Open tester</button>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="ai-chat-suggestions" id="aiChatSuggestions">
-        <button type="button" class="chat-suggestion" data-question="Best matcha cafes near Chinatown?">Best matcha cafes</button>
-        <button type="button" class="chat-suggestion" data-question="Where can I study with Wi-Fi?">Study with Wi-Fi</button>
-        <button type="button" class="chat-suggestion" data-question="Any hidden gems under RM10?">Budget gems</button>
+    </div>
+
+    <!-- Ask Maps: Worldwide Web-Grounded AI Search Drawer -->
+    <section class="ai-chat-drawer" id="aiChatDrawer" aria-label="Ask Maps chat" aria-hidden="true">
+      <div class="ai-chat-header">
+        <div class="ai-chat-title">
+          <span class="ai-chat-spark" aria-hidden="true">✦</span>
+          <div>
+            <h3>Ask Maps</h3>
+            <p id="aiChatEngine">Worldwide OpenStreetMap, Wikipedia &amp; Web Search</p>
+          </div>
+        </div>
+        <div class="ai-chat-header-btns">
+          <button type="button" class="ai-icon-btn" id="aiChatExpand" title="Expand / collapse panel" aria-label="Toggle wide view">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+          <button type="button" class="ai-icon-btn" id="aiChatReset" title="New conversation" aria-label="New conversation">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </button>
+          <button type="button" class="ai-chat-close" id="aiChatClose" aria-label="Close Ask Maps">&times;</button>
+        </div>
       </div>
+
+      <div class="ai-chat-messages" id="aiChatMessages" aria-live="polite">
+        <div class="chat-msg chat-msg-bot">
+          <div class="chat-bubble">Ask me about food, hidden gems, or cafes anywhere in the world (e.g. "ramen in Shibuya Tokyo", "espresso in Soho London", or "nasi lemak near PJ") — every query fetches live matches and lets you pin spots to the map.</div>
+        </div>
+      </div>
+
+      <div class="ai-chat-suggestions" id="aiChatSuggestions">
+        <button type="button" class="chat-suggestion" data-question="Best ramen restaurants in Shibuya Tokyo">Ramen in Tokyo</button>
+        <button type="button" class="chat-suggestion" data-question="Specialty coffee cafes in Soho London">Coffee in London</button>
+        <button type="button" class="chat-suggestion" data-question="Nasi padang or nasi lemak near Petaling Jaya">Nasi Padang KL/PJ</button>
+      </div>
+
       <form class="ai-chat-inputrow" id="aiChatForm">
-        <input type="text" id="aiChatInput" placeholder="Ask about saved places or notes..." autocomplete="off" aria-label="Chat message">
-        <button type="submit" class="btn btn-primary" id="aiChatSend">Send</button>
+        <input type="text" id="aiChatInput" placeholder="Search any place or dish worldwide..." autocomplete="off" aria-label="Ask Maps question">
+        <button type="submit" class="btn btn-primary" id="aiChatSend">Ask</button>
       </form>
     </section>
+
     <button type="button" class="ai-chat-fab" id="aiChatFab" aria-expanded="false" aria-controls="aiChatDrawer" title="Ask AI Maps">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Ask AI Maps</span>
     </button>
 
@@ -271,9 +572,7 @@
   <div class="modal-overlay" id="detailModal">
     <div class="modal modal-lg">
       <button class="modal-close" id="closeDetailModal" aria-label="Close modal">&times;</button>
-      <div class="modal-body" id="detailModalBody">
-        <!-- Injected via JavaScript -->
-      </div>
+      <div class="modal-body" id="detailModalBody"></div>
     </div>
   </div>
 
@@ -284,7 +583,7 @@
       <div class="modal-header">
         <div>
           <h2>Plan a weather-aware trip</h2>
-          <p>Compare a few route choices, check the local forecast, then open live directions in Google Maps.</p>
+          <p>Compare route choices, check the live destination forecast, then open directions in Google Maps.</p>
         </div>
       </div>
       <div class="modal-body">
@@ -294,7 +593,7 @@
             <input type="text" id="tripOriginLabel" value="Universiti Malaya" placeholder="Place or starting point">
             <button type="button" class="btn btn-secondary" id="btnUseCurrentLocation">Use my location</button>
           </div>
-          <span class="field-hint">Default coordinates are the UM campus. You can also enter coordinates below.</span>
+          <span class="field-hint">Default coordinates are the UM campus.</span>
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -317,7 +616,7 @@
               <option value="transit">Public transport, with short walks</option>
               <option value="walking">Walk</option>
               <option value="fastest">Fastest road route (driving)</option>
-              <option value="avoid-walking">Minimize walking (driving directions)</option>
+              <option value="avoid-walking">Minimize walking (driving)</option>
             </select>
           </div>
         </div>
@@ -325,64 +624,36 @@
           <input type="checkbox" id="tripPreferShade">
           <span>Prefer shaded or covered walking segments</span>
         </label>
-        <p class="field-hint">Shade coverage is not mapped by SpotGem yet. The planner will flag weather concerns, but cannot verify which streets are shaded.</p>
         <button type="button" class="btn btn-primary" id="btnBuildTripPlan">Check weather and route choices</button>
         <div class="trip-result-card" id="tripPlannerResult" aria-live="polite">
           Choose a destination to see the forecast and route options.
         </div>
-        <p class="trip-attribution">Forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Route lines, current transit service, fares, and travel times are provided by Google Maps.</p>
+        <p class="trip-attribution">Forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Live transit and routing provided by Google Maps.</p>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: AI map guide grounded in SpotGem's saved catalog -->
-  <div class="modal-overlay" id="mapGuideModal">
-    <div class="modal modal-md">
-      <button class="modal-close" id="closeMapGuideModal" aria-label="Close modal">&times;</button>
-      <div class="modal-header">
-        <div>
-          <h2>Ask the SpotGem map guide</h2>
-          <p>Get suggestions using places and community notes saved in this project.</p>
-        </div>
-      </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="mapGuideQuestion">What are you looking for?</label>
-          <textarea id="mapGuideQuestion" rows="3" placeholder="Try: Find an affordable place to study with Wi-Fi."></textarea>
-          <span class="field-hint">It does not search Google, TikTok, Reddit, or other live platforms. Use Plan a trip for route and weather links.</span>
-        </div>
-        <button type="button" class="btn btn-primary" id="btnAskMapGuide">Get suggestions</button>
-        <div class="review-insights-card" id="mapGuideAnswer" style="display:none;" aria-live="polite"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 2: Social Media Link Scanner & AI Verification (Track 7) -->
+  <!-- MODAL 2: Social Media Link Scanner & Anti-Hype Verification -->
   <div class="modal-overlay" id="aiModal">
     <div class="modal modal-md">
       <button class="modal-close" id="closeAiModal" aria-label="Close modal">&times;</button>
       <div class="modal-header">
         <div>
-          <h2>Social content verification</h2>
-          <p>Check basic public details when a platform exposes them, or paste an excerpt for an authenticity check.</p>
+          <h2>Add from link &amp; hype check</h2>
+          <p>Scan a TikTok, Reddit, or article link to extract place details or check promotional hype.</p>
         </div>
       </div>
       <div class="modal-body">
         <div class="form-group">
           <label for="aiSourceUrl">Social link</label>
           <div class="input-with-button">
-            <input type="text" id="aiSourceUrl" placeholder="Paste a public TikTok, Reddit, YouTube, or article URL" value="">
-            <button type="button" class="btn btn-secondary" id="btnScanLink">
-              Scan link
-            </button>
+            <input type="text" id="aiSourceUrl" placeholder="Paste a public TikTok, Reddit, or article URL">
+            <button type="button" class="btn btn-secondary" id="btnScanLink">Scan link</button>
           </div>
-          <span class="field-hint">This does not import Google Maps reviews/photos or TikTok comments. Reddit comments may appear if returned publicly. Private or blocked content cannot be read; you can paste text you have permission to share below.</span>
+          <span class="field-hint">Or paste a caption or review excerpt below to extract spot details.</span>
         </div>
 
-        <!-- Scanned Content Preview -->
-        <div id="scannedLinkBadge" style="display: none;" class="scanned-badge">
-          <!-- Dynamically populated -->
-        </div>
+        <div id="scannedLinkBadge" style="display: none;" class="scanned-badge"></div>
 
         <div class="form-group">
           <label for="aiRawText">Public post details or review excerpts</label>
@@ -391,22 +662,11 @@
 
         <div class="btn-group">
           <button class="btn btn-primary" id="btnRunAiAnalysis">Run authenticity analysis</button>
-          <button class="btn btn-secondary" id="btnRunAiExtract">Extract & pin location</button>
+          <button class="btn btn-secondary" id="btnRunAiExtract">Extract &amp; fill spot</button>
           <button class="btn btn-secondary" id="btnImportPin">Import as verified pin</button>
         </div>
 
-        <!-- AI Result Box -->
-        <div class="ai-result-card" id="aiResultCard" style="display: none;">
-          <!-- Injected dynamically -->
-        </div>
-
-        <div class="form-group" style="margin-top:18px; border-top:1px solid var(--border-color, #ddd); padding-top:14px;">
-          <label for="chatQuestion">Ask the SpotGem assistant</label>
-          <textarea id="chatQuestion" rows="2" placeholder="Ask about saved places or community notes..."></textarea>
-          <span class="field-hint">Answers are grounded in this project's saved data and any imported public link metadata. It does not search Google, TikTok, or Reddit live.</span>
-          <button type="button" class="btn btn-primary" id="btnSendChat" style="margin-top:8px;">Send question</button>
-          <div class="review-insights-card" id="chatAnswer" style="display:none; margin-top:10px;" aria-live="polite"></div>
-        </div>
+        <div class="ai-result-card" id="aiResultCard" style="display: none;"></div>
       </div>
     </div>
   </div>
@@ -418,7 +678,7 @@
       <div class="modal-header">
         <div>
           <h2>Catalog a new place</h2>
-          <p>Add a verified local gem, neighborhood eatery, or student study area.</p>
+          <p>Add a verified local gem, neighborhood eatery, or hangout spot anywhere on the world map.</p>
         </div>
       </div>
       <form id="addPlaceForm" class="modal-body">
@@ -427,13 +687,13 @@
             <label for="newCategory">Category</label>
             <select id="newCategory" required>
               <option value="GEM">Hidden gem</option>
-              <option value="EAT">Food & dining</option>
-              <option value="HAN">Work & hangout</option>
+              <option value="EAT">Food &amp; dining</option>
+              <option value="HAN">Work &amp; hangout</option>
             </select>
           </div>
           <div class="form-group">
             <label for="newName">Place name</label>
-            <input type="text" id="newName" placeholder="e.g. Attic Vinyl & Reading Loft" required>
+            <input type="text" id="newName" placeholder="e.g. Attic Vinyl &amp; Reading Loft" required>
           </div>
         </div>
 
@@ -442,31 +702,41 @@
           <input type="text" id="newAddress" placeholder="e.g. Jalan Sultan, Chinatown, Kuala Lumpur" required>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label for="newLat">Latitude</label>
-            <input type="number" step="0.0001" id="newLat" value="3.1415" required>
+        <div class="form-group">
+          <label>Location on map</label>
+          <div class="location-picker" id="locationPicker">
+            <div class="location-picker-status">
+              <span class="location-pin-icon" aria-hidden="true">📍</span>
+              <span id="locationPickerText">Click "Pick on map", then tap the map — or click the map directly.</span>
+            </div>
+            <button type="button" class="btn btn-secondary" id="btnPickOnMap">Pick on map</button>
           </div>
-          <div class="form-group">
-            <label for="newLng">Longitude</label>
-            <input type="number" step="0.0001" id="newLng" value="101.6980" required>
-          </div>
+          <details class="advanced-coords">
+            <summary>Advanced: enter coordinates manually</summary>
+            <div class="form-row" style="margin-top:8px;">
+              <div class="form-group">
+                <label for="newLat">Latitude</label>
+                <input type="number" step="0.0001" id="newLat" value="3.1415" required>
+              </div>
+              <div class="form-group">
+                <label for="newLng">Longitude</label>
+                <input type="number" step="0.0001" id="newLng" value="101.6980" required>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div class="form-group">
-          <label for="newDesc">Observations & character</label>
-          <textarea id="newDesc" rows="3" placeholder="Describe the physical space, noise levels, and what makes it noteworthy..." required></textarea>
+          <label for="newDesc">Observations &amp; character</label>
+          <textarea id="newDesc" rows="3" placeholder="Describe the vibe, pricing, noise levels, or what makes it special..." required></textarea>
         </div>
 
         <div class="form-group">
-          <label for="newImageUrl">Photograph reference URL (optional)</label>
-          <input type="url" id="newImageUrl" placeholder="https://images.unsplash.com/...">
+          <label for="newImageUrl">Photograph URL (optional)</label>
+          <input type="text" id="newImageUrl" placeholder="Leave blank for curated category photo or paste URL">
         </div>
 
-        <!-- Dynamic Category Specific Inputs -->
-        <div id="categorySpecificFields" class="category-box">
-          <!-- Dynamically switched in JS -->
-        </div>
+        <div id="categorySpecificFields" class="category-box"></div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" id="cancelAddBtn">Cancel</button>
@@ -476,14 +746,14 @@
     </div>
   </div>
 
-  <!-- MODAL 4: Exception & Java Rubric Tester -->
+  <!-- MODAL 4: Exception & Backend Rubric Verifier -->
   <div class="modal-overlay" id="exceptionModal">
     <div class="modal modal-md">
       <button class="modal-close" id="closeExceptionModal" aria-label="Close modal">&times;</button>
       <div class="modal-header">
         <div>
           <h2>System exception verification</h2>
-          <p>Triggers backend error conditions to demonstrate custom Java exception handling.</p>
+          <p>Triggers backend validation checks to verify custom exception handling.</p>
         </div>
       </div>
       <div class="modal-body">
@@ -506,7 +776,7 @@
           </button>
           <button class="test-btn" data-type="ai_service">
             <span class="test-title">AIServiceException</span>
-            <span class="test-desc">Simulate AIHelper connection error &amp; fallback</span>
+            <span class="test-desc">Simulate AI service error &amp; fallback</span>
           </button>
           <button class="test-btn" data-type="generate_report">
             <span class="test-title">ReportGenerator</span>
@@ -525,10 +795,25 @@
     </div>
   </div>
 
+  <!-- MODAL 5: Dedicated Atlas Statistics Dashboard -->
+  <div class="modal-overlay" id="statsModal">
+    <div class="modal modal-md">
+      <button class="modal-close" id="closeStatsModal" aria-label="Close statistics">&times;</button>
+      <div class="modal-header">
+        <div>
+          <h2>SpotGem Atlas Statistics</h2>
+          <p>Live breakdown of cataloged spots, community field notes, and anti-hype verification metrics.</p>
+        </div>
+      </div>
+      <div class="modal-body" id="statsModalBody">
+        <div class="loading-state"><div class="spinner"></div><p>Loading atlas statistics...</p></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- App JS -->
-  <script src="app.js"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>
-
