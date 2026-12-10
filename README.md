@@ -17,13 +17,13 @@ SpotGem empowers the local community to:
 5. **Automated Analytics Reports:** Generates structured summary reports directly into `reports/summary_report.txt`.
 6. **Community Review Insights:** Summarizes the notes saved in SpotGem and shows strengths and watch-outs. It does not claim to read outside review platforms.
 7. **Weather-aware Trip Planner:** Compares public transport, walking, and driving directions, checks a short destination forecast, and links to live Google Maps directions.
-8. **AI Map Guide:** Answers questions about saved places and community notes through ILMU, with a rule-based offline guide when ILMU is unavailable.
+8. **AI Map Guide:** Answers from saved places and community notes first. When a specific requested place or dish is missing, it searches OpenStreetMap listings through Photon and asks ILMU to explain the results. If ILMU is unavailable, the guide can still show clearly labeled map listings.
 9. **Community-shared media links:** Contributors can attach a public post, photo, or video link to a saved community note so it appears with the place on the map.
 10. **Student-friendly discovery:** Search place descriptions, price tiers, Wi-Fi, and community notes for budget and study options. Offers are community-reported and must be confirmed with the business.
 
 The planner uses a straight-line distance as a rough reference; Google Maps supplies route geometry and current route options. SpotGem cannot independently verify a free bus fare, transit availability, fare, or travel time. It opens walking, transit, and driving options so the user can compare them. SpotGem has no verified shade-coverage dataset, so it flags weather concerns and can link to a covered-walkway search, but cannot guarantee a shaded path. Forecasts are provided by Open-Meteo and may be unavailable without an internet connection.
 
-The map guide uses only the SpotGem catalog and saved community notes. It is not a general web-search assistant. The shared-media feature stores a link and does not download or host the linked photo/video.
+Ask Maps uses saved SpotGem records first. If meaningful terms in a question are not represented in the place catalog, the Java backend makes a user-triggered query to the public Photon service, which searches OpenStreetMap data. Results include a place name, map category, location, and OpenStreetMap source link. They are external map listings, not SpotGem endorsements: this source does not provide verified review text, ratings, popularity, current opening hours, or authenticity. The backend caches the last query briefly, limits request frequency, and falls back to saved data if the provider is unavailable. Photon is a public service with no availability guarantee and may throttle excessive use. The shared-media feature stores a link and does not download or host the linked photo/video.
 
 ---
 
@@ -36,7 +36,7 @@ The map guide uses only the SpotGem catalog and saved community notes. It is not
 | **Plain Arrays Only** | Managed via plain arrays (`Place[]`, `Review[]`) with integer counter variables and manual shifting/resizing. | `PlaceManager.java` (`places[placeCount++]`) |
 | **Inheritance & Polymorphism** | Abstract parent `Place` with overridden methods in `HiddenGemPlace`, `EateryPlace`, and `HangoutSpot`. Second hierarchy: `User` -> `CommunityMember`, `GemSpotterAdmin`. | `src/models/*.java` |
 | **Custom Exceptions** | Implements the six rubric exceptions (`AIServiceException`, `InvalidRatingException`, `DuplicatePlaceException`, `PlaceNotFoundException`, `EmptyReviewException`, `StorageCapacityException`), plus input, authentication, and data-format exceptions used by the application. | `src/exceptions/*.java` |
-| **Mandatory AI Helper** | Exactly ONE helper class (`AIHelper`) with method `String ask(String prompt)`. Uses `HttpURLConnection` and parses JSON with String methods (no JSON libraries). | `src/services/AIHelper.java` |
+| **Mandatory AI Helper** | Exactly ONE AI helper class (`AIHelper`) with method `String ask(String prompt)`. AI requests use `HttpURLConnection` and String-based JSON parsing (no JSON libraries). Internet map lookup is separate and does not replace this path. | `src/services/AIHelper.java`, `InternetPlaceSearchService.java` |
 | **API Key in config.txt** | Reads the ILMU API key from `data/config.txt`. Real key never hardcoded in source code. | `data/config.txt` |
 | **AIServiceException Fallback** | When key or internet is missing, `AIHelper` throws `AIServiceException`; caught cleanly with offline fallback. | `AiHypeAnalyzerService.java` |
 | **AI Logging** | Every AI request and reply is saved to `data/ai_log.txt`. | `data/ai_log.txt` |
@@ -118,4 +118,5 @@ ILMU_API_KEY=YOUR_ILMU_API_KEY_HERE
 
 ### `data/ai_log.txt`
 Logs every prompt sent to AI, timestamp, and AI reply.
+
 
