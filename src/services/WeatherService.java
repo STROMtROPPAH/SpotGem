@@ -25,7 +25,7 @@ public class WeatherService {
         try {
             String address = API_ROOT + "?latitude=" + latitude + "&longitude=" + longitude
                     + "&current=temperature_2m,apparent_temperature,precipitation,rain,showers,weather_code"
-                    + "&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FKuala_Lumpur";
+                    + "&hourly=precipitation_probability&forecast_days=1&timezone=auto";
             URL url = URI.create(address).toURL();
             connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");

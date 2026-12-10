@@ -14,7 +14,9 @@ import services.UserManager;
 import services.WeatherService;
 
 import java.io.*;
+import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
@@ -34,6 +36,8 @@ public class SpotGemServer {
     private final WeatherService weatherService;
     private final services.LinkImportService linkImportService;
     private final services.AiChatService chatService;
+    private final services.CommunityService communityService;
+    private final services.PlaceDiscoveryService discoveryService;
     private final String webDir;
     private HttpServer server;
 
@@ -51,7 +55,14 @@ public class SpotGemServer {
         this.weatherService = weatherService;
         this.linkImportService = new services.LinkImportService();
         this.chatService = new services.AiChatService();
+        this.communityService = new services.CommunityService();
+        this.discoveryService = new services.PlaceDiscoveryService();
         this.webDir = webDir;
+        try {
+            this.communityService.loadFromFile();
+        } catch (Exception e) {
+            System.err.println("[Community] Load warning: " + e.getMessage());
+        }
     }
 
     public void start() throws IOException {
@@ -71,6 +82,16 @@ public class SpotGemServer {
         server.createContext("/api/social/scan-link", new SocialScanApiHandler());
         server.createContext("/api/import/pin", new ImportPinApiHandler());
         server.createContext("/api/ai/chat", new AiChatApiHandler());
+        server.createContext("/api/ai/ask-maps", new AskMapsApiHandler());
+        server.createContext("/api/ai/status", new AiStatusApiHandler());
+        server.createContext("/api/config/keys", new ApiKeysConfigHandler());
+        server.createContext("/api/community", new CommunityApiHandler());
+        server.createContext("/api/community/reply", new CommunityReplyApiHandler());
+        server.createContext("/api/community/like", new CommunityLikeApiHandler());
+        server.createContext("/api/discover", new DiscoverApiHandler());
+        server.createContext("/api/geocode/search", new GeocodeSearchApiHandler());
+        server.createContext("/api/geocode/reverse", new GeocodeReverseApiHandler());
+        server.createContext("/api/locate-ip", new LocateIpApiHandler());
         server.createContext("/api/stats", new StatsApiHandler());
         server.createContext("/api/weather", new WeatherApiHandler());
         server.createContext("/api/report", new ReportApiHandler());
@@ -279,11 +300,17 @@ public class SpotGemServer {
                 String photo = extractJsonString(body, "imageUrl");
                 if (photo.isEmpty()) photo = extractJsonString(body, "photoUrl");
                 if (photo.isEmpty()) {
-                    photo = "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=600";
+                    if ("EAT".equalsIgnoreCase(catCode)) {
+                        photo = "/src/assets/images/kl_nasi_lemak_padang_1796874251666.jpg";
+                    } else if ("HAN".equalsIgnoreCase(catCode)) {
+                        photo = "/src/assets/images/kl_taman_tugu_trail_1796874255660.jpg";
+                    } else {
+                        photo = "/src/assets/images/kl_rexkl_bookshop_1796874255949.jpg";
+                    }
                 }
 
                 String id = placeManager.generateNextId(catCode);
-                String date = "2026-12-01";
+                String date = java.time.LocalDate.now().toString();
 
                 Place place;
                 if ("EAT".equalsIgnoreCase(catCode)) {
@@ -568,8 +595,40 @@ public class SpotGemServer {
         public void handle(HttpExchange exchange) throws IOException {
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 String body = readBody(exchange);
-                String text = extractJsonString(body, "text");
-                String resultJson = aiService.extractSpotDetailsJson(text);
+                String text = extractJsonString(body, "text").trim();
+                String url = extractJsonString(body, "url").trim();
+                String thumbnailUrl = "";
+                if (text.isEmpty() && !url.isEmpty()) {
+                    services.SocialMediaFetcherService.ScrapedPostData scanned = aiService.scanLink(url);
+                    if (scanned.success) {
+                        text = (scanned.title + "\n" + scanned.captionAndContent).trim();
+                        thumbnailUrl = scanned.thumbnailUrl != null ? scanned.thumbnailUrl : "";
+                    }
+                }
+                String resultJson = aiService.extractSpotDetailsJson(text, url);
+                String suggestedName = extractJsonString(resultJson, "suggestedName");
+                String locationHint = extractJsonString(resultJson, "locationHint");
+                String geoQuery = (suggestedName + " " + locationHint).trim();
+                if (resultJson.contains("\"success\":true")) {
+                    services.PlaceDiscoveryService.DiscoveredPlace geo = !geoQuery.isEmpty()
+                            ? discoveryService.geocodeBestMatch(geoQuery) : null;
+                    if (geo == null && !suggestedName.trim().isEmpty()) {
+                        geo = discoveryService.geocodeBestMatch(suggestedName.trim());
+                    }
+                    int lastBrace = resultJson.lastIndexOf("}");
+                    if (lastBrace > 0) {
+                        StringBuilder extra = new StringBuilder();
+                        extra.append(",\"rawText\":\"").append(text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")).append("\"");
+                        extra.append(",\"thumbnailUrl\":\"").append(thumbnailUrl.replace("\"", "")).append("\"");
+                        if (geo != null) {
+                            extra.append(",\"latitude\":").append(geo.latitude)
+                                 .append(",\"longitude\":").append(geo.longitude)
+                                 .append(",\"resolvedAddress\":\"").append(geo.address.replace("\"", "")).append("\"");
+                        }
+                        extra.append("}");
+                        resultJson = resultJson.substring(0, lastBrace) + extra.toString();
+                    }
+                }
                 sendJsonResponse(exchange, 200, resultJson);
             } else {
                 sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
@@ -603,49 +662,338 @@ public class SpotGemServer {
 
             services.LinkImportService.ImportResult imported = linkImportService.importLink(url);
 
-            // Without reliable coordinates we never create a pin; the metadata is
-            // still returned so the user can extract & pin manually with review.
+            // Without reliable coordinates, attach extractedSpot (+ geocoded coords) so the frontend opens Add Place prefilled.
             if (!imported.success || !imported.hasReliableCoords) {
-                sendJsonResponse(exchange, 200, imported.toJson());
+                String combinedText = (imported.title + "\n" + imported.description).trim();
+                String extJson = aiService.extractSpotDetailsJson(combinedText, imported.canonicalUrl.isEmpty() ? url : imported.canonicalUrl);
+                if (extJson.contains("\"success\":true")) {
+                    String suggestedName = extractJsonString(extJson, "suggestedName");
+                    String locationHint = extractJsonString(extJson, "locationHint");
+                    String geoQuery = (suggestedName + " " + locationHint).trim();
+                    services.PlaceDiscoveryService.DiscoveredPlace geo = !geoQuery.isEmpty()
+                            ? discoveryService.geocodeBestMatch(geoQuery) : null;
+                    if (geo == null && !suggestedName.trim().isEmpty()) {
+                        geo = discoveryService.geocodeBestMatch(suggestedName.trim());
+                    }
+                    if (geo != null) {
+                        int eb = extJson.lastIndexOf("}");
+                        if (eb > 0) {
+                            extJson = extJson.substring(0, eb)
+                                    + ",\"latitude\":" + geo.latitude
+                                    + ",\"longitude\":" + geo.longitude
+                                    + ",\"resolvedAddress\":\"" + geo.address.replace("\"", "") + "\"}";
+                        }
+                    }
+                }
+                String baseJson = imported.toJson();
+                int lastBrace = baseJson.lastIndexOf("}");
+                String extra = ",\"pinCreated\":false"
+                        + (extJson.contains("\"success\":true") ? ",\"extractedSpot\":" + extJson : "")
+                        + "}";
+                sendJsonResponse(exchange, 200, baseJson.substring(0, lastBrace) + extra);
                 return;
             }
 
             try {
                 String newId = placeManager.generateNextId("GEM");
+                String thumb = (imported.thumbnailUrl != null && !imported.thumbnailUrl.isEmpty())
+                        ? imported.thumbnailUrl
+                        : "/src/assets/images/kl_chinatown_lanterns_1796874254711.jpg";
                 Place pin = new HiddenGemPlace(newId,
                         imported.title.isEmpty() ? "Imported link place" : imported.title,
                         imported.description.isEmpty() ? imported.attribution : imported.description,
                         imported.latitude, imported.longitude,
-                        0.0, 0,
+                        4.5, 1,
                         imported.description.isEmpty() ? imported.title : imported.description,
                         java.time.LocalDate.now().toString(),
-                        imported.thumbnailUrl,
-                        "Link import", 5,
+                        thumb,
+                        "Link import", 6,
                         "Imported from " + imported.platform);
                 placeManager.addPlace(pin);
 
-                // Keep the original URL and attribution as a community note.
+                // Keep the original URL and attribution as a community note (valid rating 4.5).
                 String attributionNote = "Imported from " + imported.platform + " (" + imported.provider + "). "
                         + (imported.attribution.isEmpty() ? "Source: " + imported.canonicalUrl : imported.attribution);
                 Review importReview = new Review(
                         reviewManager.generateNextId(), newId, "Link import (" + imported.platform + ")",
-                        0.0, attributionNote, java.time.LocalDate.now().toString(),
+                        4.5, attributionNote, java.time.LocalDate.now().toString(),
                         imported.platform, imported.canonicalUrl, false);
                 reviewManager.addReview(importReview);
 
+                storageService.savePlaces(placeManager);
+                storageService.saveReviews(reviewManager);
+
                 StringBuilder sb = new StringBuilder(imported.toJson());
-                // Strip the trailing brace and append the pin info.
                 int lastBrace = sb.lastIndexOf("}");
                 String pinInfo = ",\"pinCreated\":true,\"pinId\":\"" + newId + "\""
                         + ",\"coordinateSource\":\"" + imported.coordinateSource.replace("\"", "") + "\"}";
                 sendJsonResponse(exchange, 200, sb.substring(0, lastBrace) + pinInfo);
             } catch (Exception e) {
-                // Pin creation failed (duplicate/capacity/invalid) - still return metadata.
                 String msg = imported.toJson();
                 int lastBrace = msg.lastIndexOf("}");
                 String errInfo = ",\"pinCreated\":false,\"pinError\":\"" + e.getMessage().replace("\"", "") + "\"}";
                 sendJsonResponse(exchange, 200, msg.substring(0, lastBrace) + errInfo);
             }
+        }
+    }
+
+    /**
+     * GET  /api/config/keys        -> status of each supported key (never the value)
+     * POST /api/config/keys        -> save/remove one key {"keyName":"ILMU_API_KEY","value":"..."}
+     */
+    /**
+     * GET  /api/community            -> feed (newest first)
+     * POST /api/community            -> create post {username, type, title, body, mediaUrl, placeId}
+     */
+    private class CommunityApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 200, communityService.toJsonArray());
+                return;
+            }
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                String body = readBody(exchange);
+                String username = extractJsonString(body, "username");
+                String type = extractJsonString(body, "type");
+                if (type.isEmpty()) type = "REVIEW";
+                String title = extractJsonString(body, "title");
+                String postBody = extractJsonString(body, "body");
+                String mediaUrl = extractJsonString(body, "mediaUrl");
+                String placeId = extractJsonString(body, "placeId");
+
+                // Resolve the verified profile from the login system.
+                models.User author = userManager.findByUsername(username);
+                if (author == null) {
+                    sendJsonResponse(exchange, 401, "{\"success\":false,\"message\":\"You must be logged in to post. Log in or create a verified profile first.\"}");
+                    return;
+                }
+                String placeName = "";
+                if (!placeId.isEmpty()) {
+                    try {
+                        models.Place place = placeManager.getPlaceById(placeId);
+                        placeName = place.getName();
+                    } catch (exceptions.PlaceNotFoundException e) {
+                        placeName = "";
+                    }
+                }
+                try {
+                    services.CommunityService.Post post = communityService.createPost(
+                            type, author.getUsername(), author.getFullName(), author.getRoleTitle(),
+                            placeId, placeName, title, postBody, mediaUrl, "LIVE".equals(type));
+                    sendJsonResponse(exchange, 201, "{\"success\":true,\"post\":" + post.toJson() + "}");
+                } catch (exceptions.EmptyReviewException | exceptions.InvalidInputException e) {
+                    sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"" + e.getMessage().replace("\"", "'") + "\"}");
+                } catch (exceptions.StorageCapacityException e) {
+                    sendJsonResponse(exchange, 507, "{\"success\":false,\"message\":\"" + e.getMessage().replace("\"", "'") + "\"}");
+                }
+                return;
+            }
+            sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+        }
+    }
+
+    /** POST /api/community/reply {postId, author, body} */
+    private class CommunityReplyApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String body = readBody(exchange);
+            String postId = extractJsonString(body, "postId");
+            String author = extractJsonString(body, "author");
+            String replyBody = extractJsonString(body, "body");
+            if (author.isEmpty()) author = "Guest";
+            try {
+                communityService.addReply(postId, author, replyBody);
+                sendJsonResponse(exchange, 201, "{\"success\":true,\"message\":\"Reply posted.\"}");
+            } catch (exceptions.EmptyReviewException | exceptions.PlaceNotFoundException e) {
+                sendJsonResponse(exchange, 400, "{\"success\":false,\"message\":\"" + e.getMessage().replace("\"", "'") + "\"}");
+            }
+        }
+    }
+
+    /** POST /api/community/like {postId} */
+    private class CommunityLikeApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String postId = extractJsonString(readBody(exchange), "postId");
+            boolean ok = communityService.likePost(postId);
+            services.CommunityService.Post liked = ok ? communityService.findPostById(postId) : null;
+            int likesCount = liked != null ? liked.likes : 0;
+            sendJsonResponse(exchange, ok ? 200 : 404,
+                    ok ? "{\"success\":true,\"likes\":" + likesCount + "}"
+                       : "{\"success\":false,\"message\":\"Post not found.\"}");
+        }
+    }
+
+    /**
+     * GET /api/discover?q=...&lat=...&lng=... -> real places worldwide from Photon & OpenStreetMap
+     */
+    private class DiscoverApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String rawQuery = exchange.getRequestURI().getQuery();
+            String query = extractParam(rawQuery, "q");
+            String latStr = extractParam(rawQuery, "lat");
+            String lngStr = extractParam(rawQuery, "lng");
+            double lat = 3.1390;
+            double lng = 101.6869;
+            boolean hasCoords = false;
+            if (latStr != null && lngStr != null && !latStr.isEmpty() && !lngStr.isEmpty()) {
+                try {
+                    lat = Double.parseDouble(latStr);
+                    lng = Double.parseDouble(lngStr);
+                    hasCoords = Double.isFinite(lat) && Double.isFinite(lng);
+                } catch (NumberFormatException ignored) {}
+            }
+            sendJsonResponse(exchange, 200, discoveryService.search(query, lat, lng, hasCoords).toJson());
+        }
+    }
+
+    /** GET /api/geocode/search?q=... */
+    private class GeocodeSearchApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String q = extractParam(exchange.getRequestURI().getQuery(), "q");
+            sendJsonResponse(exchange, 200, discoveryService.geocodeBestMatchJson(q));
+        }
+    }
+
+    /** GET /api/geocode/reverse?lat=...&lon=... */
+    private class GeocodeReverseApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String q = exchange.getRequestURI().getQuery();
+            String latStr = extractParam(q, "lat");
+            String lonStr = extractParam(q, "lon");
+            try {
+                if (latStr == null || lonStr == null) throw new NumberFormatException();
+                double lat = Double.parseDouble(latStr);
+                double lon = Double.parseDouble(lonStr);
+                sendJsonResponse(exchange, 200, discoveryService.reverseGeocodeCityJson(lat, lon));
+            } catch (NumberFormatException e) {
+                sendJsonResponse(exchange, 400, "{\"city\":\"World Atlas\",\"countryCode\":\"GLOBAL\",\"label\":\"Provide valid lat & lon\"}");
+            }
+        }
+    }
+
+    /** GET /api/locate-ip -> IP-based approximate coordinate fallback */
+    private class LocateIpApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            String[] urls = new String[] {
+                "https://ipwho.is/",
+                "https://get.geojs.io/v1/ip/geo.json"
+            };
+            for (int i = 0; i < urls.length; i++) {
+                HttpURLConnection conn = null;
+                try {
+                    conn = (HttpURLConnection) URI.create(urls[i]).toURL().openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(4000);
+                    conn.setReadTimeout(4000);
+                    conn.setRequestProperty("Accept", "application/json");
+                    if (conn.getResponseCode() == 200) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                        }
+                        String body = sb.toString();
+                        double lat = extractJsonDouble(body, "latitude", Double.NaN);
+                        double lon = extractJsonDouble(body, "longitude", Double.NaN);
+                        if (Double.isFinite(lat) && Double.isFinite(lon)) {
+                            String city = extractJsonString(body, "city");
+                            if (city.isEmpty()) city = extractJsonString(body, "region");
+                            if (city.isEmpty()) city = "Your area";
+                            String cc = extractJsonString(body, "country_code").toUpperCase();
+                            if (cc.isEmpty()) cc = "WORLD";
+                            String json = "{\"found\":true,\"latitude\":" + lat
+                                    + ",\"longitude\":" + lon
+                                    + ",\"city\":\"" + city.replace("\"", "") + "\""
+                                    + ",\"countryCode\":\"" + cc.replace("\"", "") + "\"}";
+                            sendJsonResponse(exchange, 200, json);
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+            sendJsonResponse(exchange, 502, "{\"found\":false,\"message\":\"Approximate IP lookup unavailable.\"}");
+        }
+    }
+
+    /** POST /api/ai/ask-maps {question, lat, lng} */
+    private class AskMapsApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"success\":false,\"errorMessage\":\"Method not allowed\"}");
+                return;
+            }
+            String body = readBody(exchange);
+            String question = extractJsonString(body, "question");
+            double lat = extractJsonDouble(body, "lat", Double.NaN);
+            double lng = extractJsonDouble(body, "lng", Double.NaN);
+            boolean hasCoords = Double.isFinite(lat) && Double.isFinite(lng);
+            String json = chatService.answerAskMapsJson(
+                    question,
+                    placeManager.getAllPlaces(), placeManager.getPlaceCount(),
+                    reviewManager.getAllReviews(), reviewManager.getReviewCount(),
+                    lat, lng, hasCoords, discoveryService);
+            sendJsonResponse(exchange, 200, json);
+        }
+    }
+
+    /** GET /api/ai/status */
+    private class AiStatusApiHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            String gem = services.AIHelper.getGeminiApiKey();
+            String ilmu = services.AIHelper.getApiKey();
+            boolean gemOk = gem != null && !gem.isEmpty();
+            boolean ilmuOk = ilmu != null && !ilmu.isEmpty();
+            sendJsonResponse(exchange, 200,
+                    "{\"geminiConfigured\":" + gemOk + ",\"ilmuConfigured\":" + ilmuOk + ",\"globalDiscoveryReady\":true}");
+        }
+    }
+
+    private class ApiKeysConfigHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if ("GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 200, services.ApiConfigService.getStatusJson());
+                return;
+            }
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                String body = readBody(exchange);
+                String keyName = extractJsonString(body, "keyName");
+                String value = extractJsonString(body, "value");
+                sendJsonResponse(exchange, 200, services.ApiConfigService.saveKeyJson(keyName, value));
+                return;
+            }
+            sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
         }
     }
 

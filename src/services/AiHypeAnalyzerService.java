@@ -513,55 +513,90 @@ public class AiHypeAnalyzerService {
      * Extracts spot details (name, category, location) from raw caption text using AIHelper or simple parsing.
      */
     public String extractSpotDetailsJson(String rawText) {
-        if (rawText == null || rawText.trim().isEmpty()) {
+        return extractSpotDetailsJson(rawText, "");
+    }
+
+    public String extractSpotDetailsJson(String rawText, String sourceUrl) {
+        String effectiveText = (rawText != null) ? rawText.trim() : "";
+        if (effectiveText.isEmpty() && sourceUrl != null && !sourceUrl.trim().isEmpty()) {
+            effectiveText = deriveTextFromUrl(sourceUrl.trim());
+        }
+        if (effectiveText.isEmpty()) {
             return "{\"success\":false,\"errorMessage\":\"Text is empty\"}";
         }
 
         // Try AIHelper first
         try {
-            String prompt = "Extract the place details from this post caption for a city guide app:\n"
-                    + "\"" + rawText + "\"\n\n"
-                    + "Respond ONLY in this exact JSON format:\n"
-                    + "{\"suggestedName\": \"<Name of place>\", \"categoryCode\": \"GEM\" or \"EAT\" or \"HAN\", \"categoryName\": \"Hidden Gem\" or \"Food & Cafe\" or \"Hangout Spot\", \"locationHint\": \"<City or area>\"}";
+            String prompt = "Extract the specific venue/place name, category, and neighborhood/city from this social post caption or link:\n"
+                    + "\"" + effectiveText + "\"\n\n"
+                    + "Rules:\n"
+                    + "- If there is a pin marker or restaurant/cafe/spot name in the text, use that exact venue name as suggestedName.\n"
+                    + "- Never output Unknown if a spot, street, or city appears in the text.\n"
+                    + "- Respond ONLY in this exact JSON format:\n"
+                    + "{\"suggestedName\": \"<Name of place>\", \"categoryCode\": \"GEM\" or \"EAT\" or \"HAN\", \"categoryName\": \"Hidden Gem\" or \"Food & Cafe\" or \"Hangout Spot\", \"locationHint\": \"<Neighborhood or City>\"}";
 
             String reply = AIHelper.ask(prompt);
             int start = reply.indexOf("{");
             int end = reply.lastIndexOf("}");
             if (start != -1 && end != -1 && end > start) {
                 String parsedJson = reply.substring(start, end + 1);
-                return "{\"success\":true," + parsedJson.substring(1);
+                String aiName = SocialMediaFetcherService.extractJsonFieldPublic(parsedJson, "suggestedName");
+                if (!aiName.isEmpty() && !aiName.equalsIgnoreCase("Unknown") && !aiName.equalsIgnoreCase("N/A")) {
+                    return "{\"success\":true," + parsedJson.substring(1);
+                }
             }
         } catch (AIServiceException ignored) {
             // Fallback to local heuristic extraction
         }
 
-        // Fallback rule-based extraction
-        String lower = rawText.toLowerCase();
+        // Fallback rule-based extraction (plain String only, no regex)
+        String lower = effectiveText.toLowerCase();
         String category = "GEM";
         String categoryName = "Hidden Gem";
 
         if (lower.contains("cafe") || lower.contains("coffee") || lower.contains("food") ||
             lower.contains("makan") || lower.contains("restaurant") || lower.contains("noodles") ||
-            lower.contains("matcha") || lower.contains("tea") || lower.contains("nasi")) {
+            lower.contains("matcha") || lower.contains("tea") || lower.contains("nasi") ||
+            lower.contains("ramen") || lower.contains("bistro") || lower.contains("bakery") ||
+            lower.contains("kandar") || lower.contains("roti")) {
             category = "EAT";
             categoryName = "Food & Cafe";
         } else if (lower.contains("study") || lower.contains("park") || lower.contains("hangout") ||
                    lower.contains("wifi") || lower.contains("walk") || lower.contains("trail") ||
-                   lower.contains("thrift") || lower.contains("vintage")) {
+                   lower.contains("thrift") || lower.contains("vintage") || lower.contains("museum")) {
             category = "HAN";
             categoryName = "Hangout Spot";
         }
 
-        String locationGuess = "Kuala Lumpur";
-        if (lower.contains("chinatown") || lower.contains("petaling")) locationGuess = "Chinatown, Petaling Street, KL";
+        String locationGuess = "";
+        if (lower.contains("chow kit")) locationGuess = "Chow Kit, Kuala Lumpur";
+        else if (lower.contains("chinatown") || lower.contains("petaling street")) locationGuess = "Chinatown, Petaling Street, KL";
         else if (lower.contains("bangsar")) locationGuess = "Bangsar, KL";
         else if (lower.contains("bukit bintang")) locationGuess = "Bukit Bintang, KL";
+        else if (lower.contains("tokyo") || lower.contains("shibuya")) locationGuess = "Shibuya, Tokyo";
+        else if (lower.contains("london") || lower.contains("soho")) locationGuess = "Soho, London";
         else if (lower.contains("um") || lower.contains("universiti malaya")) locationGuess = "Universiti Malaya Campus Area";
         else if (lower.contains("pj") || lower.contains("petaling jaya")) locationGuess = "Petaling Jaya";
+        else if (lower.contains("kuala lumpur") || lower.contains(" kl")) locationGuess = "Kuala Lumpur";
 
-        String[] lines = rawText.split("\n");
-        String name = (lines.length > 0 && lines[0].trim().length() > 3) ? lines[0].trim() : "Discovered Spot";
-        if (name.length() > 40) name = name.substring(0, 40) + "...";
+        String name = "";
+        int pinIdx = effectiveText.indexOf("\uD83D\uDCCD");
+        if (pinIdx != -1) {
+            String afterPin = effectiveText.substring(pinIdx + 2).trim();
+            int nl = afterPin.indexOf('\n');
+            if (nl != -1) afterPin = afterPin.substring(0, nl);
+            int hash = afterPin.indexOf('#');
+            if (hash != -1) afterPin = afterPin.substring(0, hash);
+            name = afterPin.trim();
+        }
+        if (name.isEmpty()) {
+            String[] lines = effectiveText.split("\n");
+            name = (lines.length > 0 && lines[0].trim().length() > 2) ? lines[0].trim() : "Discovered Spot";
+            if (name.startsWith("[") && name.indexOf(']') != -1) {
+                name = name.substring(name.indexOf(']') + 1).trim();
+            }
+        }
+        if (name.length() > 50) name = name.substring(0, 50) + "...";
 
         return "{"
                 + "\"success\":true,"
@@ -571,6 +606,27 @@ public class AiHypeAnalyzerService {
                 + "\"locationHint\":\"" + escapeForJson(locationGuess) + "\","
                 + "\"extractedVibe\":\"Extracted from social recommendation\""
                 + "}";
+    }
+
+    private static String deriveTextFromUrl(String rawUrl) {
+        if (LinkImportService.isGoogleMapsUrl(rawUrl)) {
+            String q = LinkImportService.extractMapsQuery(rawUrl);
+            if (!q.isEmpty()) return q;
+        }
+        String lower = rawUrl.toLowerCase();
+        if (lower.contains("vt.tiktok.com") || lower.contains("maps.app.goo.gl") || lower.contains("youtu.be")) {
+            return "";
+        }
+        String clean = rawUrl;
+        int qm = clean.indexOf('?');
+        if (qm != -1) clean = clean.substring(0, qm);
+        while (clean.endsWith("/")) clean = clean.substring(0, clean.length() - 1);
+        int slash = clean.lastIndexOf('/');
+        if (slash != -1 && slash < clean.length() - 1) {
+            String seg = clean.substring(slash + 1).replace('-', ' ').replace('_', ' ').replace('+', ' ').trim();
+            if (seg.length() > 3) return seg;
+        }
+        return "";
     }
 
     private static String escapeForJson(String s) {

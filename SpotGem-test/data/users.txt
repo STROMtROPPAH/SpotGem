@@ -1,3 +1,0 @@
-ADMIN|admin|admin123|Dr. SpotGem Moderator|admin@spotgem.um.edu.my|2026-06-01|ADM-001
-MEMBER|fariz_um|fariz123|Fariz Hakim|fariz@siswa.um.edu.my|2026-09-10|3
-MEMBER|aisha_kl|aisha123|Aisha Rahman|aisha@siswa.um.edu.my|2026-09-15|2

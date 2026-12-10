@@ -35,7 +35,7 @@ import models.Place;
 public class LinkImportService {
 
     private static final String USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+            "SpotGemAtlas/2.0 (UM FOP local atlas)";
 
     public static class ImportResult {
         public boolean success = false;
@@ -117,11 +117,13 @@ public class LinkImportService {
                 importReddit(url, r);
             } else if (lower.contains("tiktok.com")) {
                 importTikTok(url, r);
+            } else if (SocialMediaFetcherService.isYouTubeUrl(url)) {
+                importYouTube(url, r);
             } else if (lower.contains("instagram.com")) {
                 importInstagram(url, r);
             } else if (lower.contains("facebook.com") || lower.contains("fb.com") || lower.contains("fb.watch")) {
                 importFacebook(url, r);
-            } else if (lower.contains("google.com/maps") || lower.contains("maps.google.com") || lower.contains("goo.gl/maps")) {
+            } else if (isGoogleMapsUrl(url)) {
                 importGooglePlaces(url, r);
             } else {
                 importGenericWeb(url, r);
@@ -210,7 +212,7 @@ public class LinkImportService {
         // Coordinates only when Reddit itself publishes them for this post.
         double lat = extractJsonNumber(json, "lat");
         double lon = extractJsonNumber(json, "lon");
-        if (lat != 0.0 && lon != 0.0 && inMalaysiaBounds(lat, lon)) {
+        if (lat != 0.0 && lon != 0.0 && inWorldBounds(lat, lon)) {
             r.hasReliableCoords = true;
             r.latitude = lat;
             r.longitude = lon;
@@ -289,32 +291,50 @@ public class LinkImportService {
 
     private void importTikTok(String url, ImportResult r) {
         r.platform = "TikTok";
-        r.provider = "TikTok official oEmbed API";
-        try {
-            String oembedUrl = "https://www.tiktok.com/oembed?url="
-                    + java.net.URLEncoder.encode(url, StandardCharsets.UTF_8.toString());
-            String json = fetchHttpText(oembedUrl);
-            if (json != null && !json.isEmpty()) {
-                r.canonicalUrl = SocialMediaFetcherService.extractJsonFieldPublic(json, "author_url");
-                String embedTitle = SocialMediaFetcherService.extractJsonFieldPublic(json, "title");
-                r.title = embedTitle;
-                r.author = SocialMediaFetcherService.extractJsonFieldPublic(json, "author_name");
-                r.thumbnailUrl = SocialMediaFetcherService.extractJsonFieldPublic(json, "thumbnail_url");
-                r.description = embedTitle;
-                r.attribution = "Source: TikTok oEmbed \u2014 @" + r.author + " \u2014 " + url;
-                addPublicNote(r, "oEmbed title: " + embedTitle);
-                r.success = !r.title.isEmpty() || !r.author.isEmpty();
+        r.provider = "TikTok official oEmbed + public page metadata";
+
+        String oembedTarget = stripQueryString(url);
+        if (url.toLowerCase().contains("vt.tiktok.com") || url.toLowerCase().contains("tiktok.com/t/")) {
+            String resolved = resolveRedirects(url, 6);
+            if (resolved != null && !resolved.equals(url)) {
+                oembedTarget = stripQueryString(resolved);
             }
-        } catch (Exception ignored) {
-            // fall through to the notice below
         }
+        r.canonicalUrl = oembedTarget;
+
+        SocialMediaFetcherService.ScrapedPostData tt = new SocialMediaFetcherService().fetchPostData(oembedTarget);
+        r.title = tt.title;
+        r.author = tt.author;
+        r.thumbnailUrl = tt.thumbnailUrl;
+        r.description = (tt.captionAndContent != null && !tt.captionAndContent.isEmpty()) ? tt.captionAndContent : tt.title;
+        r.attribution = "Source: TikTok \u2014 @" + (r.author.isEmpty() ? "creator" : r.author) + " \u2014 " + r.canonicalUrl;
+        if (!r.title.isEmpty()) addPublicNote(r, "Caption: " + r.title);
+        r.success = !r.title.isEmpty() || !r.description.isEmpty();
+
         if (!r.success) {
-            r.errorMessage = "TikTok's official oEmbed API returned no public details for this link "
-                    + "(private, removed, or region-locked videos return nothing). Paste a permitted excerpt instead.";
+            r.errorMessage = "TikTok did not expose public caption text for this link "
+                    + "(private, removed, or region-locked videos return nothing). Paste the caption or open Add Place.";
         }
-        addLimitation(r, "TikTok oEmbed exposes only title/author/thumbnail. Comments are NOT available via any official public API and are never imported.");
+        addLimitation(r, "TikTok does not expose comments or private posts; only public captions and cover image are read.");
         addLimitation(r, "No scraping, login bypass, rate-limit or CAPTCHA circumvention is performed.");
-        if (r.canonicalUrl.isEmpty()) r.canonicalUrl = url;
+    }
+
+    private void importYouTube(String url, ImportResult r) {
+        r.platform = "YouTube";
+        r.provider = "YouTube official oEmbed + public metadata";
+        r.canonicalUrl = url;
+        SocialMediaFetcherService.ScrapedPostData yt = new SocialMediaFetcherService().fetchPostData(url);
+        r.title = yt.title;
+        r.author = yt.author;
+        r.thumbnailUrl = yt.thumbnailUrl;
+        r.description = (yt.captionAndContent != null && !yt.captionAndContent.isEmpty()) ? yt.captionAndContent : yt.title;
+        r.attribution = "Source: YouTube \u2014 " + (r.author.isEmpty() ? "channel" : r.author) + " \u2014 " + url;
+        if (!r.title.isEmpty()) addPublicNote(r, "Video title: " + r.title);
+        r.success = !r.title.isEmpty() || !r.description.isEmpty();
+        if (!r.success) {
+            r.errorMessage = "YouTube did not return public metadata for this video. Paste spot details below instead.";
+        }
+        addLimitation(r, "Only public video title, channel name, description, and thumbnail are read.");
     }
 
     // ------------------------------------------------------------------
@@ -347,97 +367,194 @@ public class LinkImportService {
     // Google Places (key-gated official API)
     // ------------------------------------------------------------------
 
+    public static boolean isGoogleMapsUrl(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase();
+        return lower.contains("google.com/maps")
+                || lower.contains("maps.google.com")
+                || lower.contains("goo.gl/maps")
+                || lower.contains("maps.app.goo.gl")
+                || lower.contains("g.co/maps");
+    }
+
+    /** Extracts lat/lon from Google Maps URL shapes (@lat,lng or !3dlat!4dlng or q=lat,lng) without regex. */
+    public static double[] extractCoordsFromMapsUrl(String url) {
+        if (url == null || url.isEmpty()) return null;
+
+        int atIdx = url.indexOf("@");
+        while (atIdx != -1) {
+            double[] pair = parseLatLonPair(url, atIdx + 1);
+            if (pair != null) return pair;
+            atIdx = url.indexOf("@", atIdx + 1);
+        }
+
+        int d3Idx = url.indexOf("!3d");
+        if (d3Idx != -1) {
+            int d4Idx = url.indexOf("!4d", d3Idx + 3);
+            if (d4Idx != -1) {
+                double lat = parseLeadingDouble(url, d3Idx + 3);
+                double lon = parseLeadingDouble(url, d4Idx + 3);
+                if (!Double.isNaN(lat) && !Double.isNaN(lon) && inWorldBounds(lat, lon)
+                        && (Math.abs(lat) > 0.001 || Math.abs(lon) > 0.001)) {
+                    return new double[] { lat, lon };
+                }
+            }
+        }
+
+        String[] keys = new String[] { "q=", "ll=", "center=" };
+        String lower = url.toLowerCase();
+        for (int i = 0; i < keys.length; i++) {
+            int idx = lower.indexOf(keys[i]);
+            if (idx != -1) {
+                double[] pair = parseLatLonPair(url, idx + keys[i].length());
+                if (pair != null) return pair;
+            }
+        }
+        return null;
+    }
+
+    private static double[] parseLatLonPair(String s, int start) {
+        double lat = parseLeadingDouble(s, start);
+        if (Double.isNaN(lat)) return null;
+        int pos = advanceNumber(s, start);
+        if (pos >= s.length() || s.charAt(pos) != ',') return null;
+        double lon = parseLeadingDouble(s, pos + 1);
+        if (Double.isNaN(lon)) return null;
+        if (inWorldBounds(lat, lon) && (Math.abs(lat) > 0.001 || Math.abs(lon) > 0.001)) {
+            return new double[] { lat, lon };
+        }
+        return null;
+    }
+
+    private static int advanceNumber(String s, int start) {
+        int pos = start;
+        if (pos < s.length() && s.charAt(pos) == '-') pos++;
+        while (pos < s.length()) {
+            char c = s.charAt(pos);
+            if ((c >= '0' && c <= '9') || c == '.') pos++;
+            else break;
+        }
+        return pos;
+    }
+
+    private static double parseLeadingDouble(String s, int start) {
+        int end = advanceNumber(s, start);
+        if (end <= start) return Double.NaN;
+        try {
+            return Double.parseDouble(s.substring(start, end));
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
     private void importGooglePlaces(String url, ImportResult r) {
         r.platform = "Google Maps";
-        r.canonicalUrl = url;
+        String resolvedUrl = url;
+        String lower = url.toLowerCase();
+        if (lower.contains("maps.app.goo.gl") || lower.contains("goo.gl/maps") || lower.contains("g.co/maps")) {
+            resolvedUrl = resolveRedirects(url, 6);
+        }
+        r.canonicalUrl = resolvedUrl;
 
+        String query = extractMapsQuery(resolvedUrl);
+        double[] urlCoords = extractCoordsFromMapsUrl(resolvedUrl);
         String key = GooglePlacesKeyProvider.getApiKey();
-        if (key == null || key.isEmpty()) {
-            r.provider = "None (no Google Places API key configured)";
-            r.errorMessage = "Google Maps import needs a Google Places API key configured privately "
-                    + "(GOOGLE_PLACES_API_KEY in data/config.txt or as an environment variable). "
-                    + "Without your own key, SpotGem does not claim any Google reviews/photos. "
-                    + "You can still paste permitted review text below.";
-            addLimitation(r, "A demo/absent key provides NO reviews, photos, or place details. Billing, quotas and attribution are the key owner's responsibility.");
-            return;
+
+        if (key != null && !key.isEmpty() && !query.isEmpty()) {
+            try {
+                String searchUrl = "https://maps.googleapis.com/maps/api/place/textsearch/json?query="
+                        + java.net.URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+                        + "&key=" + key;
+                String json = fetchHttpText(searchUrl);
+                String status = SocialMediaFetcherService.extractJsonFieldPublic(json, "status");
+                if ("OK".equals(status)) {
+                    r.provider = "Google Places API (official, key configured)";
+                    String firstResult = sliceFirstJsonObject(json, "results");
+                    r.title = SocialMediaFetcherService.extractJsonFieldPublic(firstResult, "name");
+                    r.description = SocialMediaFetcherService.extractJsonFieldPublic(firstResult, "formatted_address");
+                    r.attribution = "Source: Google Places API \u2014 " + r.title;
+                    double lat = extractJsonNumber(firstResult, "lat");
+                    double lng = extractJsonNumber(firstResult, "lng");
+                    if (lat != 0.0 && lng != 0.0) {
+                        r.hasReliableCoords = true;
+                        r.latitude = lat;
+                        r.longitude = lng;
+                        r.coordinateSource = "Google Places API geometry";
+                    }
+                    addPublicNote(r, "Places API match: " + r.title + " \u2014 " + r.description);
+                    r.success = true;
+                }
+            } catch (Exception ignored) {
+                // Fall back to URL coordinates / OpenStreetMap below
+            }
         }
 
-        // Extract the place name from common Google Maps URL shapes, then use the
-        // official Text Search endpoint. Only public fields are read.
-        String query = extractMapsQuery(url);
-        if (query.isEmpty()) {
-            r.provider = "Google Places API (key configured)";
-            r.errorMessage = "Could not read a place name from this Maps URL to search the Places API. "
-                    + "Paste the place name or permitted review text instead.";
-            return;
-        }
-
-        try {
-            String searchUrl = "https://maps.googleapis.com/maps/api/place/textsearch/json?query="
-                    + java.net.URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
-                    + "&key=" + key;
-            String json = fetchHttpText(searchUrl);
-            String status = SocialMediaFetcherService.extractJsonFieldPublic(json, "status");
-            if (!"OK".equals(status) && !"ZERO_RESULTS".equals(status)) {
-                r.provider = "Google Places API (key configured)";
-                r.errorMessage = "Google Places API returned status " + status
-                        + " (billing/quotas/key restrictions are common causes). No data was assumed.";
-                addLimitation(r, "Check the Google Cloud console: Places API enabled, billing active, key restrictions.");
-                return;
+        if (!r.success) {
+            PlaceDiscoveryService.DiscoveredPlace osmMatch = (!query.isEmpty())
+                    ? new PlaceDiscoveryService().geocodeBestMatch(query)
+                    : null;
+            if (urlCoords != null || osmMatch != null) {
+                r.provider = (urlCoords != null) ? "Google Maps URL coordinates" : "OpenStreetMap Nominatim/Photon";
+                if (!query.isEmpty()) {
+                    r.title = query;
+                } else if (osmMatch != null && !osmMatch.address.isEmpty()) {
+                    int comma = osmMatch.address.indexOf(',');
+                    r.title = (comma > 0) ? osmMatch.address.substring(0, comma).trim() : osmMatch.address;
+                } else {
+                    r.title = "Google Maps Place";
+                }
+                if (osmMatch != null && !osmMatch.address.isEmpty()) {
+                    r.description = osmMatch.address;
+                } else if (!query.isEmpty()) {
+                    r.description = query + " (Imported from Google Maps link)";
+                } else {
+                    r.description = "Imported from Google Maps coordinates";
+                }
+                r.latitude = (urlCoords != null) ? urlCoords[0] : osmMatch.latitude;
+                r.longitude = (urlCoords != null) ? urlCoords[1] : osmMatch.longitude;
+                r.hasReliableCoords = inWorldBounds(r.latitude, r.longitude)
+                        && (Math.abs(r.latitude) > 0.001 || Math.abs(r.longitude) > 0.001);
+                r.coordinateSource = (urlCoords != null) ? "Google Maps URL geometry" : "OpenStreetMap geocoding";
+                r.attribution = "Source: Google Maps link \u2014 " + r.title;
+                addPublicNote(r, "Resolved location: " + r.title);
+                r.success = true;
+            } else {
+                r.provider = "Google Maps URL";
+                r.errorMessage = "Could not extract coordinates or a place name from this Maps link. Try copying the full google.com/maps/place/... URL or click Extract & fill spot.";
+                addLimitation(r, "Shortened Maps links require public redirect headers or place names in the URL.");
             }
-            if ("ZERO_RESULTS".equals(status)) {
-                r.provider = "Google Places API (key configured)";
-                r.errorMessage = "Places API found no match for this Maps link. Paste the place name or permitted review text instead.";
-                return;
-            }
-
-            r.provider = "Google Places API (official, key configured)";
-            String firstResult = sliceFirstJsonObject(json, "results");
-            r.title = SocialMediaFetcherService.extractJsonFieldPublic(firstResult, "name");
-            r.description = SocialMediaFetcherService.extractJsonFieldPublic(firstResult, "formatted_address");
-            r.canonicalUrl = url;
-            r.attribution = "Source: Google Places API \u2014 " + r.title;
-            double lat = extractJsonNumber(firstResult, "lat");
-            double lng = extractJsonNumber(firstResult, "lng");
-            if (lat != 0.0 && lng != 0.0) {
-                r.hasReliableCoords = true;
-                r.latitude = lat;
-                r.longitude = lng;
-                r.coordinateSource = "Google Places API geometry";
-            }
-            addPublicNote(r, "Places API match: " + r.title + " \u2014 " + r.description);
-            addLimitation(r, "Details/reviews/photos come only from the configured key; respect Google's limits, quotas, billing and attribution requirements.");
-            addLimitation(r, "Photo URLs are not stored to avoid hotlinking/billing surprises; fetch via the Places API when needed.");
-            r.success = true;
-        } catch (Exception e) {
-            r.provider = "Google Places API (key configured)";
-            r.errorMessage = "Places API request failed: " + e.getMessage();
         }
     }
 
     /** Pulls a human-readable query from common Google Maps URL formats (no regex). */
-    private static String extractMapsQuery(String url) {
+    public static String extractMapsQuery(String url) {
         String lower = url.toLowerCase();
-        int qIdx = lower.indexOf("q=") ;
+        int qIdx = lower.indexOf("q=");
         int searchIdx = lower.indexOf("/search/");
         int placeIdx = lower.indexOf("/place/");
-        if (qIdx != -1) {
-            String q = url.substring(qIdx + 2);
-            int amp = q.indexOf('&');
-            if (amp != -1) q = q.substring(0, amp);
-            return urlDecode(q);
-        }
         if (placeIdx != -1) {
             String p = url.substring(placeIdx + "/place/".length());
             int slash = p.indexOf('/');
             if (slash != -1) p = p.substring(0, slash);
-            return urlDecode(p.replace('+', ' '));
+            int qm = p.indexOf('?');
+            if (qm != -1) p = p.substring(0, qm);
+            String decoded = urlDecode(p.replace('+', ' ')).trim();
+            if (!decoded.isEmpty() && !decoded.startsWith("@")) return decoded;
+        }
+        if (qIdx != -1) {
+            String q = url.substring(qIdx + 2);
+            int amp = q.indexOf('&');
+            if (amp != -1) q = q.substring(0, amp);
+            String decoded = urlDecode(q.replace('+', ' ')).trim();
+            if (!decoded.isEmpty()) return decoded;
         }
         if (searchIdx != -1) {
             String p = url.substring(searchIdx + "/search/".length());
             int slash = p.indexOf('/');
             if (slash != -1) p = p.substring(0, slash);
-            return urlDecode(p.replace('+', ' '));
+            int qm = p.indexOf('?');
+            if (qm != -1) p = p.substring(0, qm);
+            return urlDecode(p.replace('+', ' ')).trim();
         }
         return "";
     }
@@ -492,6 +609,7 @@ public class LinkImportService {
         for (int hop = 0; hop < maxHops; hop++) {
             try {
                 HttpURLConnection conn = openConnection(currentUrl);
+                conn.setInstanceFollowRedirects(false);
                 int code = conn.getResponseCode();
                 if (code >= 300 && code < 400) {
                     String loc = conn.getHeaderField("Location");
@@ -536,7 +654,7 @@ public class LinkImportService {
             String line;
             while ((line = br.readLine()) != null) {
                 sb.append(line).append("\n");
-                if (sb.length() > 250000) break;
+                if (sb.length() > 900000) break;
             }
         }
         conn.disconnect();
@@ -581,8 +699,8 @@ public class LinkImportService {
         return "";
     }
 
-    private static boolean inMalaysiaBounds(double lat, double lon) {
-        return lat >= 0.0 && lat <= 8.0 && lon >= 99.0 && lon <= 120.0;
+    private static boolean inWorldBounds(double lat, double lon) {
+        return lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0;
     }
 
     private static void addPublicNote(ImportResult r, String note) {

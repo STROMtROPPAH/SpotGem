@@ -1,0 +1,31 @@
+HOW TO RUN SPOTGEM (UNIVERSITI MALAYA FOP HACKATHON - TRACK 7)
+==================================================================
+
+PREREQUISITE:
+- Java JDK 17 or newer installed (java & javac available in PATH or JAVA_HOME).
+
+1. LAUNCH THE APPLICATION (GUI + JAVA BACKEND):
+   - Windows: Double-click run.bat
+   - macOS / Linux: Run "bash run.sh" in Terminal
+   - Wait until you see:
+     >>> SpotGem Server running at http://localhost:8080/
+   - Your browser will open http://localhost:8080/ automatically.
+     (If not, manually open http://localhost:8080/ in Chrome/Edge.)
+
+2. ENABLE OPTIONAL AI API KEYS (OPTIONAL - NEVER HARDCODED):
+   - Copy data/config.example.txt to data/config.txt (or set GEMINI_API_KEY / ILMU_API_KEY in OS env).
+   - Add your key inside data/config.txt:
+       GEMINI_API_KEY=your_gemini_key_here
+       ILMU_API_KEY=your_ilmu_key_here
+   - Even without any API key, SpotGem runs live global OpenStreetMap + Wikipedia discovery
+     and triggers the built-in AIServiceException offline anti-hype engine.
+
+3. RUN AUTOMATED RUBRIC & EXCEPTION DEMO:
+   - Windows: Double-click test.bat
+   - macOS / Linux: Run "bash test.sh" in Terminal
+   - Demonstrates Inheritance/Polymorphism, Plain Arrays with Counters (zero Collections),
+     Custom Exceptions thrown & caught, File I/O save & reload, AI fallback, and report generation.
+
+4. IMPORTANT SUBMISSION FILENAME NOTE:
+   - Rename this zip archive before uploading to UM SPECTRUM / FOP submission portal:
+     GroupNo_TrackNo_ProjectName.zip  (Example: G05_T7_SpotGem.zip)

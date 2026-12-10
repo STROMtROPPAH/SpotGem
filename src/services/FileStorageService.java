@@ -7,6 +7,7 @@ import exceptions.StorageCapacityException;
 import models.*;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Handles persistent File I/O for text files (data/places.txt, data/reviews.txt, data/users.txt).
@@ -35,7 +36,8 @@ public class FileStorageService {
      */
     public synchronized void savePlaces(PlaceManager placeManager) throws IOException {
         Place[] places = placeManager.getAllPlaces();
-        try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(placesFilePath)))) {
+        try (PrintWriter writer = new PrintWriter(new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(placesFilePath), StandardCharsets.UTF_8)))) {
             for (int i = 0; i < places.length; i++) {
                 writer.println(places[i].toFileString());
             }
@@ -55,7 +57,8 @@ public class FileStorageService {
         placeManager.clear();
         int lineNumber = 0;
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
@@ -126,7 +129,8 @@ public class FileStorageService {
      */
     public synchronized void saveReviews(ReviewManager reviewManager) throws IOException {
         Review[] reviews = reviewManager.getAllReviews();
-        try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(reviewsFilePath)))) {
+        try (PrintWriter writer = new PrintWriter(new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(reviewsFilePath), StandardCharsets.UTF_8)))) {
             for (int i = 0; i < reviews.length; i++) {
                 writer.println(reviews[i].toFileString());
             }
@@ -145,7 +149,8 @@ public class FileStorageService {
         reviewManager.clear();
         int lineNumber = 0;
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
@@ -180,7 +185,8 @@ public class FileStorageService {
      */
     public synchronized void saveUsers(UserManager userManager) throws IOException {
         User[] users = userManager.getAllUsers();
-        try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(usersFilePath)))) {
+        try (PrintWriter writer = new PrintWriter(new BufferedWriter(
+                new OutputStreamWriter(new FileOutputStream(usersFilePath), StandardCharsets.UTF_8)))) {
             for (int i = 0; i < users.length; i++) {
                 writer.println(users[i].toFileString());
             }
@@ -199,7 +205,8 @@ public class FileStorageService {
         userManager.clear();
         int lineNumber = 0;
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 lineNumber++;

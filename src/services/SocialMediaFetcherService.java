@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class SocialMediaFetcherService {
 
-    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+    private static final String USER_AGENT = "SpotGemAtlas/2.0 (UM FOP local atlas)";
 
     public static class ScrapedPostData {
         public String platform = "Web";
@@ -78,11 +78,29 @@ public class SocialMediaFetcherService {
             if (resolved.contains("tiktok.com")) {
                 result.platform = "TikTok";
                 fetchTikTokRealData(resolved, result);
+            } else if (isYouTubeUrl(resolved)) {
+                result.platform = "YouTube";
+                fetchYouTubeData(resolved, result);
             } else if (resolved.contains("reddit.com")) {
                 result.platform = "Reddit";
                 // Keep the original share URL: a redirect may erase its /s/<code>.
                 String redditUrl = hasRedditShareCode(originalUrl) ? originalUrl : resolved;
                 fetchRedditRealData(redditUrl, result);
+            } else if (LinkImportService.isGoogleMapsUrl(resolved)) {
+                result.platform = "Google Maps";
+                String query = LinkImportService.extractMapsQuery(resolved);
+                double[] coords = LinkImportService.extractCoordsFromMapsUrl(resolved);
+                if (!query.isEmpty()) {
+                    result.title = query;
+                    result.captionAndContent = (coords != null)
+                            ? query + " (Coordinates: " + coords[0] + ", " + coords[1] + ")"
+                            : query;
+                } else if (coords != null) {
+                    result.title = "Pinned location (" + coords[0] + ", " + coords[1] + ")";
+                    result.captionAndContent = result.title;
+                } else {
+                    fetchGenericWebData(resolved, result);
+                }
             } else {
                 result.platform = "Web Link";
                 fetchGenericWebData(resolved, result);
@@ -137,13 +155,55 @@ public class SocialMediaFetcherService {
         return currentUrl;
     }
 
+    public static boolean isYouTubeUrl(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase();
+        return lower.contains("youtube.com/") || lower.contains("youtu.be/");
+    }
+
+    private void fetchYouTubeData(String youtubeUrl, ScrapedPostData data) {
+        try {
+            String oembedUrl = "https://www.youtube.com/oembed?url="
+                    + java.net.URLEncoder.encode(youtubeUrl, StandardCharsets.UTF_8.toString()) + "&format=json";
+            String json = fetchHttpText(oembedUrl);
+            if (json != null && !json.isEmpty()) {
+                data.title = extractJsonField(json, "title");
+                data.author = extractJsonField(json, "author_name");
+                data.thumbnailUrl = extractJsonField(json, "thumbnail_url");
+                if (data.title != null && !data.title.isEmpty()) {
+                    data.captionAndContent = data.title;
+                }
+            }
+        } catch (Exception ignored) {}
+        try {
+            String html = fetchHttpText(youtubeUrl);
+            if (html != null && !html.isEmpty()) {
+                String ogDesc = extractMetaTag(html, "property=\"og:description\"");
+                if (ogDesc == null || ogDesc.isEmpty()) ogDesc = extractMetaTag(html, "name=\"description\"");
+                if (ogDesc != null && !ogDesc.isEmpty() && ogDesc.length() > data.captionAndContent.length()) {
+                    data.captionAndContent = (data.title != null && !data.title.isEmpty())
+                            ? data.title + "\n" + ogDesc
+                            : ogDesc;
+                }
+                if (data.thumbnailUrl == null || data.thumbnailUrl.isEmpty()) {
+                    String img = extractMetaTag(html, "property=\"og:image\"");
+                    if (img != null) data.thumbnailUrl = img;
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
     /**
-     * Attempts to read public TikTok metadata using its oEmbed endpoint and page tags.
+     * Attempts to read public TikTok metadata using its oEmbed endpoint, __UNIVERSAL_DATA_FOR_REHYDRATION__, and page tags.
      */
     private void fetchTikTokRealData(String tiktokUrl, ScrapedPostData data) {
+        String cleanUrl = tiktokUrl;
+        int qIdx = cleanUrl.indexOf('?');
+        if (qIdx != -1) cleanUrl = cleanUrl.substring(0, qIdx);
+
         // 1. Query TikTok oEmbed API: https://www.tiktok.com/oembed?url=...
         try {
-            String oembedUrl = "https://www.tiktok.com/oembed?url=" + java.net.URLEncoder.encode(tiktokUrl, StandardCharsets.UTF_8.toString());
+            String oembedUrl = "https://www.tiktok.com/oembed?url=" + java.net.URLEncoder.encode(cleanUrl, StandardCharsets.UTF_8.toString());
             String json = fetchHttpText(oembedUrl);
             if (json != null && !json.isEmpty()) {
                 data.title = extractJsonField(json, "title");
@@ -155,15 +215,37 @@ public class SocialMediaFetcherService {
             }
         } catch (Exception ignored) {}
 
-        // 2. Fetch page HTML for OpenGraph meta tags and hashtags
+        // 2. Fetch page HTML for __UNIVERSAL_DATA_FOR_REHYDRATION__ + OpenGraph meta tags
         try {
-            String html = fetchHttpText(tiktokUrl);
+            String html = fetchHttpText(cleanUrl);
             if (html != null && !html.isEmpty()) {
+                int detailIdx = html.indexOf("\"webapp.video-detail\"");
+                int itemIdx = (detailIdx != -1) ? html.indexOf("\"itemStruct\"", detailIdx) : -1;
+                if (itemIdx != -1) {
+                    String slice = html.substring(itemIdx, Math.min(html.length(), itemIdx + 25000));
+                    String desc = extractJsonField(slice, "desc");
+                    if (desc != null && !desc.isEmpty()) {
+                        if (data.title == null || data.title.isEmpty()) data.title = desc;
+                        if (desc.length() >= data.captionAndContent.length()) data.captionAndContent = desc;
+                    }
+                    String uniqueId = extractJsonField(slice, "uniqueId");
+                    if ((data.author == null || data.author.isEmpty()) && uniqueId != null && !uniqueId.isEmpty()) {
+                        data.author = uniqueId;
+                    }
+                    String cover = extractJsonField(slice, "cover");
+                    if ((data.thumbnailUrl == null || data.thumbnailUrl.isEmpty()) && cover != null && !cover.isEmpty()) {
+                        data.thumbnailUrl = cover.replace("\\u002F", "/");
+                    }
+                }
+
+                String ogTitle = extractMetaTag(html, "property=\"og:title\"");
                 String ogDesc = extractMetaTag(html, "property=\"og:description\"");
                 if (ogDesc == null || ogDesc.isEmpty()) {
                     ogDesc = extractMetaTag(html, "name=\"description\"");
                 }
-
+                if ((data.title == null || data.title.isEmpty()) && ogTitle != null && !ogTitle.isEmpty()) {
+                    data.title = ogTitle;
+                }
                 if (ogDesc != null && !ogDesc.isEmpty()) {
                     if (data.captionAndContent.isEmpty() || ogDesc.length() > data.captionAndContent.length()) {
                         data.captionAndContent = ogDesc;
@@ -177,7 +259,15 @@ public class SocialMediaFetcherService {
             }
         } catch (Exception ignored) {}
 
-        // TikTok may block page details or require login. Do not treat a URL-only placeholder as scanned content.
+        if (data.author == null || data.author.isEmpty()) {
+            int atIdx = cleanUrl.indexOf("/@");
+            if (atIdx != -1) {
+                int slashAfter = cleanUrl.indexOf('/', atIdx + 2);
+                data.author = (slashAfter != -1)
+                        ? cleanUrl.substring(atIdx + 2, slashAfter)
+                        : cleanUrl.substring(atIdx + 2);
+            }
+        }
     }
 
     /**
@@ -391,7 +481,7 @@ public class SocialMediaFetcherService {
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(8000);
         conn.setRequestProperty("User-Agent", USER_AGENT);
-        conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8");
+        conn.setRequestProperty("Accept", "*/*");
 
         int code = conn.getResponseCode();
         if (code < 200 || code >= 400) {
@@ -403,7 +493,7 @@ public class SocialMediaFetcherService {
             String line;
             while ((line = br.readLine()) != null) {
                 sb.append(line).append("\n");
-                if (sb.length() > 250000) break; // limit buffer
+                if (sb.length() > 900000) break; // limit buffer
             }
         }
         return sb.toString();

@@ -30,20 +30,7 @@ import java.net.URI;
  * 6. Single AI Helper class (AIHelper.ask(prompt)) with live ILMU API & offline fallback
  */
 public class Main {
-    private static final int PORT = resolvePort();
-
-    private static int resolvePort() {
-        String environmentPort = System.getenv("PORT");
-        if (environmentPort != null && !environmentPort.trim().isEmpty()) {
-            try {
-                int port = Integer.parseInt(environmentPort.trim());
-                if (port > 0 && port <= 65535) return port;
-            } catch (NumberFormatException ignored) {
-                System.err.println("[Config] Ignoring invalid PORT environment value.");
-            }
-        }
-        return Integer.getInteger("spotgem.port", 8080);
-    }
+    private static final int PORT = Integer.getInteger("spotgem.port", 8080);
 
     public static void main(String[] args) {
         System.out.println("==================================================================");
@@ -91,11 +78,14 @@ public class Main {
         }
 
         // 4. Check AI Status
-        String apiKey = AIHelper.getApiKey();
-        if (apiKey != null && !apiKey.isEmpty()) {
+        String geminiKey = AIHelper.getGeminiApiKey();
+        String ilmuKey = AIHelper.getApiKey();
+        if (geminiKey != null && !geminiKey.isEmpty()) {
+            System.out.println("[AI Integration] Gemini API key configured. Live Ask Maps Google Search Grounding enabled!");
+        } else if (ilmuKey != null && !ilmuKey.isEmpty()) {
             System.out.println("[AI Integration] ILMU API key configured from config.txt. Live AI enabled!");
         } else {
-            System.out.println("[AI Integration] No API key in config.txt. AIServiceException fallback engine active.");
+            System.out.println("[AI Integration] No AI key in config.txt/.env. Live OSM + Wikipedia + AIServiceException fallback active.");
         }
 
         // 5. Generate initial summary report to reports/summary_report.txt
