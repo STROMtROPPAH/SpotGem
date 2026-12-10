@@ -50,7 +50,7 @@ public class AiChatService {
 
         boolean searchOutsideCatalog = hasUnmatchedCatalogTerms(question, places, placeCount);
         String onlineListings = searchOutsideCatalog
-                ? InternetPlaceSearchService.search(question) : null;
+                ? InternetPlaceSearchService.search(buildExternalSearchQuery(question, places, placeCount)) : null;
         String context = buildGroundingContext(places, placeCount, reviews, reviewCount, importedContext);
         context += buildOnlineSearchContext(searchOutsideCatalog, onlineListings);
 
@@ -119,6 +119,43 @@ public class AiChatService {
             }
         }
         return false;
+    }
+
+    private static String buildExternalSearchQuery(String question, Place[] places, int placeCount) {
+        StringBuilder catalog = new StringBuilder();
+        for (int i = 0; i < places.length && i < placeCount; i++) {
+            Place place = places[i];
+            catalog.append(' ').append(place.getName()).append(' ')
+                    .append(place.getAddress()).append(' ')
+                    .append(place.getDescription()).append(' ')
+                    .append(place.getPlaceType());
+        }
+        String savedText = catalog.toString().toLowerCase();
+        String stopWords = "|the|and|for|with|from|that|this|what|where|when|which|who|"
+                + "is|are|was|were|can|could|would|should|you|your|me|my|we|our|"
+                + "best|good|great|recommend|recommendation|recommendations|suggest|suggestions|"
+                + "find|search|show|tell|get|want|looking|help|like|about|any|some|more|near|nearby|around|in|at|to|of|"
+                + "a|an|place|places|spot|spots|restaurant|restaurants|cafe|cafes|coffee|food|"
+                + "eat|eating|drink|drinks|hidden|gem|gems|hangout|hangouts|outside|database|catalog|"
+                + "please|options|option|there|open|today|tonight|thanks|";
+        String lowerQuestion = question.toLowerCase();
+        StringBuilder query = new StringBuilder();
+        StringBuilder token = new StringBuilder();
+        for (int i = 0; i <= lowerQuestion.length(); i++) {
+            char c = i < lowerQuestion.length() ? lowerQuestion.charAt(i) : ' ';
+            if (Character.isLetterOrDigit(c)) {
+                token.append(c);
+            } else if (token.length() > 0) {
+                String word = token.toString();
+                token.setLength(0);
+                if (word.length() >= 3 && !stopWords.contains("|" + word + "|")
+                        && !savedText.contains(word)) {
+                    if (query.length() > 0) query.append(' ');
+                    query.append(word);
+                }
+            }
+        }
+        return query.length() == 0 ? question : query.toString();
     }
 
     private static String buildOnlineSearchContext(boolean attempted, String onlineListings) {
