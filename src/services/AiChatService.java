@@ -73,7 +73,7 @@ public class AiChatService {
             result.success = true;
             result.engine = searchOutsideCatalog && onlineListings != null && !onlineListings.isEmpty()
                     ? "ILMU AI + OpenStreetMap" : "ILMU AI (live)";
-            result.answer = appendOnlineSearchNote(answer, searchOutsideCatalog, onlineListings);
+            result.answer = appendOnlineSearchNote(removeMarkdownMarkers(answer), searchOutsideCatalog, onlineListings, question);
             return result;
         } catch (AIServiceException e) {
             result.errorMessage = e.getMessage();
@@ -83,7 +83,7 @@ public class AiChatService {
         result.engine = searchOutsideCatalog && onlineListings != null && !onlineListings.isEmpty()
                 ? "OpenStreetMap (AI offline)" : "Offline guide (ILMU unavailable)";
         result.answer = buildOfflineAnswer(question, places, placeCount, reviews, reviewCount);
-        result.answer = appendOnlineSearchNote(result.answer, searchOutsideCatalog, onlineListings);
+        result.answer = appendOnlineSearchNote(removeMarkdownMarkers(result.answer), searchOutsideCatalog, onlineListings, question);
         result.success = true;
         return result;
     }
@@ -165,18 +165,49 @@ public class AiChatService {
         return "\nONLINE MAP SEARCH RESULTS (OpenStreetMap via Photon):\n" + onlineListings + "\n";
     }
 
-    private static String appendOnlineSearchNote(String answer, boolean attempted, String onlineListings) {
+    private static String appendOnlineSearchNote(String answer, boolean attempted,
+                                                 String onlineListings, String question) {
         StringBuilder result = new StringBuilder(answer == null ? "" : answer.trim());
         if (!attempted) return result.toString();
         if (onlineListings == null) {
-            result.append("\n\nOnline map search is temporarily unavailable. The answer above is based on SpotGem's saved data.");
+            result.append("\n\nI could not retrieve live map listings just now. Search this request directly on Google Maps: ")
+                    .append(googleMapsSearchUrl(question))
+                    .append(". SpotGem has not checked or verified the Google Maps results.");
         } else if (onlineListings.isEmpty()) {
-            result.append("\n\nOpenStreetMap via Photon returned no named listings for this search. SpotGem did not invent outside results.");
+            result.append("\n\nOpenStreetMap via Photon returned no named listings for this search. You can search directly on Google Maps: ")
+                    .append(googleMapsSearchUrl(question))
+                    .append(". SpotGem has not checked or verified the Google Maps results.");
         } else {
             result.append("\n\n").append(onlineListings)
                     .append("\nThese map listings do not include verified ratings or review comments.");
         }
         return result.toString();
+    }
+
+    private static String googleMapsSearchUrl(String question) {
+        try {
+            return "https://www.google.com/maps/search/?api=1&query="
+                    + java.net.URLEncoder.encode(question == null ? "" : question.trim(), "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return "https://www.google.com/maps";
+        }
+    }
+
+    private static String removeMarkdownMarkers(String answer) {
+        if (answer == null || answer.isEmpty()) return "";
+        StringBuilder clean = new StringBuilder(answer.length());
+        boolean linePrefix = true;
+        for (int i = 0; i < answer.length(); i++) {
+            char c = answer.charAt(i);
+            if (c == '*' || c == '`') continue;
+            if (c == '#') {
+                if (linePrefix) continue;
+            }
+            clean.append(c);
+            if (c == '\n' || c == '\r') linePrefix = true;
+            else if (!Character.isWhitespace(c)) linePrefix = false;
+        }
+        return clean.toString().trim();
     }
 
     private static String buildGroundingContext(Place[] places, int placeCount,
