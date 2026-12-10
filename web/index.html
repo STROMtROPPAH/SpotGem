@@ -270,14 +270,14 @@
       <div class="modal-header">
         <div>
           <h2>Ask the SpotGem map guide</h2>
-          <p>Get suggestions using places and community notes saved in this project.</p>
+          <p>Get suggestions from saved places, with public map listings when a place is missing.</p>
         </div>
       </div>
       <div class="modal-body">
         <div class="form-group">
           <label for="mapGuideQuestion">What are you looking for?</label>
           <textarea id="mapGuideQuestion" rows="3" placeholder="Try: Find an affordable place to study with Wi-Fi."></textarea>
-          <span class="field-hint">It does not search Google, TikTok, Reddit, or other live platforms. Use Plan a trip for route and weather links.</span>
+          <span class="field-hint">If a place is missing from SpotGem, the guide searches OpenStreetMap. External listings are not verified reviews or ratings. It does not search TikTok or Reddit.</span>
         </div>
         <button type="button" class="btn btn-primary" id="btnAskMapGuide">Get suggestions</button>
         <div class="review-insights-card" id="mapGuideAnswer" style="display:none;" aria-live="polite"></div>
@@ -331,7 +331,7 @@
         <div class="form-group" style="margin-top:18px; border-top:1px solid var(--border-color, #ddd); padding-top:14px;">
           <label for="chatQuestion">Ask the SpotGem assistant</label>
           <textarea id="chatQuestion" rows="2" placeholder="Ask about saved places or community notes..."></textarea>
-          <span class="field-hint">Answers are grounded in this project's saved data and any imported public link metadata. It does not search Google, TikTok, or Reddit live.</span>
+          <span class="field-hint">Answers use saved data and search OpenStreetMap when a place is missing. External listings are not verified reviews or ratings. It does not search TikTok or Reddit.</span>
           <button type="button" class="btn btn-primary" id="btnSendChat" style="margin-top:8px;">Send question</button>
           <div class="review-insights-card" id="chatAnswer" style="display:none; margin-top:10px;" aria-live="polite"></div>
         </div>
@@ -459,4 +459,5 @@
   <script src="app.js"></script>
 </body>
 </html>
+
 

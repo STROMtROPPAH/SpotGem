@@ -401,6 +401,32 @@ function escapeHtml(value) {
   }[character]));
 }
 
+function appendAssistantText(container, value) {
+  const text = String(value || '');
+  const urlPattern = /https:\/\/(?:www\.google\.com\/maps\/search\/\?api=1&query=[^\s]+|www\.openstreetmap\.org\/(?:node|way|relation)\/\d+|www\.openstreetmap\.org\/search\?query=[^\s]+)/g;
+  let cursor = 0;
+  let match;
+  while ((match = urlPattern.exec(text)) !== null) {
+    const rawUrl = match[0];
+    const url = rawUrl.replace(/[.,;:!?]+$/, '');
+    if (match.index > cursor) container.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+    const safeUrl = toSafeHttpUrl(url);
+    if (safeUrl) {
+      const link = document.createElement('a');
+      link.href = safeUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = url.indexOf('google.com/maps') >= 0 ? 'Open Google Maps search' : 'Open OpenStreetMap listing';
+      container.appendChild(link);
+      if (url.length < rawUrl.length) container.appendChild(document.createTextNode(rawUrl.slice(url.length)));
+    } else {
+      container.appendChild(document.createTextNode(rawUrl));
+    }
+    cursor = match.index + rawUrl.length;
+  }
+  if (cursor < text.length) container.appendChild(document.createTextNode(text.slice(cursor)));
+}
+
 async function askMapGuide() {
   const question = document.getElementById('mapGuideQuestion').value.trim();
   const button = document.getElementById('btnAskMapGuide');
@@ -412,9 +438,9 @@ async function askMapGuide() {
   }
   button.disabled = true;
   panel.style.display = 'block';
-  panel.textContent = 'Checking the SpotGem catalog and community notes…';
+  panel.textContent = 'Checking saved places and live map listings…';
   try {
-    const response = await fetch('/api/ai/map-guide', {
+    const response = await fetch('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question: question })
@@ -426,7 +452,7 @@ async function askMapGuide() {
     source.textContent = `Guide: ${result.engine}`;
     const answer = document.createElement('p');
     answer.style.whiteSpace = 'pre-wrap';
-    answer.textContent = result.answer;
+    appendAssistantText(answer, result.answer);
     panel.appendChild(source);
     panel.appendChild(answer);
   } catch (error) {
@@ -794,7 +820,7 @@ async function sendChatQuestion() {
   }
 
   answerBox.style.display = 'block';
-  answerBox.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><div class="spinner" style="width:14px; height:14px;"></div><span style="font-size:12px; color:var(--text-secondary);">Thinking (grounded in saved catalog and notes)...</span></div>';
+  answerBox.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><div class="spinner" style="width:14px; height:14px;"></div><span style="font-size:12px; color:var(--text-secondary);">Checking saved places and live map listings...</span></div>';
 
   const importedContext = document.getElementById('aiRawText') ? document.getElementById('aiRawText').value.trim() : '';
 
@@ -806,15 +832,25 @@ async function sendChatQuestion() {
     });
     const data = await res.json();
     if (data.success) {
-      answerBox.innerHTML = `
-        <div style="font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--text-muted); margin-bottom:4px;">Engine: ${data.engine}</div>
-        <div style="font-size:12px; white-space:pre-wrap;">${data.answer}</div>
-        ${data.errorMessage ? `<div style="font-size:10px; color:var(--semantic-red); margin-top:6px;">Live AI note: ${data.errorMessage}. Offline guide used instead.</div>` : ''}`;
+      answerBox.replaceChildren();
+      const engine = document.createElement('div');
+      engine.style.cssText = "font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--text-muted); margin-bottom:4px;";
+      engine.textContent = `Engine: ${data.engine}`;
+      const answer = document.createElement('div');
+      answer.style.cssText = 'font-size:12px; white-space:pre-wrap;';
+      appendAssistantText(answer, data.answer);
+      answerBox.append(engine, answer);
+      if (data.errorMessage) {
+        const note = document.createElement('div');
+        note.style.cssText = 'font-size:10px; color:var(--semantic-red); margin-top:6px;';
+        note.textContent = `Live AI note: ${data.errorMessage}. Offline guide used instead.`;
+        answerBox.appendChild(note);
+      }
     } else {
-      answerBox.innerHTML = `<span style="font-size:12px; color:var(--semantic-red);">${data.errorMessage || 'Chat failed.'}</span>`;
+      answerBox.textContent = data.errorMessage || 'Chat failed.';
     }
   } catch (err) {
-    answerBox.innerHTML = `<span style="font-size:12px; color:var(--semantic-red);">Connection error: ${err.message}</span>`;
+    answerBox.textContent = `Connection error: ${err.message}`;
   }
 }
 async function runExceptionTest(type) {
@@ -1260,3 +1296,4 @@ function closeModal(id) {
 }
 
 // -------------------------------------------------------------
+
